@@ -56,6 +56,17 @@ struct Sperre {
     ~Sperre() { if (sperre) xSemaphoreGive(sperre); }
 };
 
+// Nur vorhandene Schlüssel lesen: Preferences meldet jeden fehlenden als Fehler im Log
+static String text(Preferences &p, const char *schluessel, const String &standard) {
+    return p.isKey(schluessel) ? p.getString(schluessel, standard) : standard;
+}
+static int zahl(Preferences &p, const char *schluessel, int standard) {
+    return p.isKey(schluessel) ? p.getInt(schluessel, standard) : standard;
+}
+static bool schalter(Preferences &p, const char *schluessel, bool standard) {
+    return p.isKey(schluessel) ? p.getBool(schluessel, standard) : standard;
+}
+
 AppConfig einstellungen_laden() {
     Sperre s;
     if (cache_gueltig) return cache;
@@ -63,20 +74,20 @@ AppConfig einstellungen_laden() {
     Preferences prefs;
     prefs.begin(NAMENSRAUM, true);
     // NVS-Schlüssel höchstens 15 Zeichen
-    cfg.ssid          = prefs.getString("ssid", "");
-    cfg.password      = prefs.getString("password", "");
-    cfg.serverUrl     = prefs.getString("server_url", "");
-    cfg.name          = prefs.getString("name", "");
-    cfg.apiSchluessel = prefs.getString("api_schluessel", "");
-    cfg.rueckmeldung  = prefs.getString("rueckmeldung", cfg.rueckmeldung);
-    cfg.layout        = prefs.getString("layout", cfg.layout);
-    cfg.zeichenMs     = prefs.getInt("zeichen_ms", cfg.zeichenMs);
-    cfg.codeMs        = prefs.getInt("code_ms", cfg.codeMs);
-    cfg.ende          = prefs.getString("ende", cfg.ende);
-    cfg.mengePraefix  = prefs.getBool("menge_praefix", cfg.mengePraefix);
-    cfg.mengeTrenner  = prefs.getString("menge_trenner", cfg.mengeTrenner);
-    cfg.startCode     = prefs.getString("start_code", "");
-    cfg.endCode       = prefs.getString("end_code", "");
+    cfg.ssid          = text(prefs, "ssid", "");
+    cfg.password      = text(prefs, "password", "");
+    cfg.serverUrl     = text(prefs, "server_url", "");
+    cfg.name          = text(prefs, "name", "");
+    cfg.apiSchluessel = text(prefs, "api_schluessel", "");
+    cfg.rueckmeldung  = text(prefs, "rueckmeldung", cfg.rueckmeldung);
+    cfg.layout        = text(prefs, "layout", cfg.layout);
+    cfg.zeichenMs     = zahl(prefs, "zeichen_ms", cfg.zeichenMs);
+    cfg.codeMs        = zahl(prefs, "code_ms", cfg.codeMs);
+    cfg.ende          = text(prefs, "ende", cfg.ende);
+    cfg.mengePraefix  = schalter(prefs, "menge_praefix", cfg.mengePraefix);
+    cfg.mengeTrenner  = text(prefs, "menge_trenner", cfg.mengeTrenner);
+    cfg.startCode     = text(prefs, "start_code", "");
+    cfg.endCode       = text(prefs, "end_code", "");
     prefs.end();
     cache = bereinigen(cfg);
     cache_gueltig = true;
@@ -148,6 +159,10 @@ static void webflasher_einrichtung_uebernehmen() {
 
 void einstellungen_init() {
     if (!sperre) sperre = xSemaphoreCreateMutex();
+    // Namensraum beim ersten Start anlegen, sonst meldet das Lesen "nvs_open failed: NOT_FOUND"
+    Preferences prefs;
+    prefs.begin(NAMENSRAUM, false);
+    prefs.end();
     webflasher_einrichtung_uebernehmen();
 }
 
