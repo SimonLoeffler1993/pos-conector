@@ -34,9 +34,9 @@ Zwei Chips braucht es, weil der ESP32-S3 nur einen USB-OTG-Port hat: Der Leser b
 2. Die API antwortet mit den Positionen des **ganzen** Auftrags bzw. Verleihs. Gleiche Artikelnummern sind dabei zu einer Menge zusammengefasst.
 3. **Gründe, warum nichts eingegeben wird** (die LED blinkt dann schnell rot, den Grund zeigt die Web-Oberfläche unter „Letzter Vorgang“):
    - Der Vorgang ist schon bezahlt oder steht auf einer Quittung.
-   - Eine Position hat keine Artikelnummer.
+   - Keine einzige Position hat eine Artikelnummer.
    - Der Vorgang wurde gerade schon eingegeben (Sperre).
-4. Der Tipper gibt alle Codes ein. Je nach Einstellung wird eine Menge von 3 als dreimal derselbe Code eingegeben oder als `3*4711`.
+4. Der Tipper gibt alle Codes ein. **Positionen ohne Artikelnummer werden übersprungen**: Die Web-Oberfläche zeigt sie als Hinweis, und der Leser schickt sie bei der Rückmeldung mit, sodass sie im Verlauf des Vorgangs stehen. Je nach Einstellung wird eine Menge von 3 als dreimal derselbe Code eingegeben oder als `3*4711`.
 5. Danach meldet der Leser `POST /api/v1/posconnector/uebergeben`. Was die App dann vermerkt, stellt man in der Web-Oberfläche des Lesers ein:
 
 | Einstellung | Wirkung in der Skiservice-App |
@@ -48,7 +48,7 @@ Zwei Chips braucht es, weil der ESP32-S3 nur einen USB-OTG-Port hat: Der Leser b
 
 **Grenzen:**
 - Die Fremdkasse rechnet mit **ihren eigenen** Artikelpreisen. Manuell geänderte Preise und Auftragsrabatte aus der Skiservice-App kommen dort nicht an.
-- „Bezahlt“ gilt, sobald alles eingegeben ist, auch wenn der Bon in der Kasse danach noch abgebrochen wird.
+- „Bezahlt“ gilt, sobald alles eingegeben ist, auch wenn der Bon in der Kasse danach noch abgebrochen wird. Das gilt auch, wenn Positionen ohne Artikelnummer übersprungen wurden: Die kassiert die Fremdkasse nicht.
 
 ## Verkabelung
 

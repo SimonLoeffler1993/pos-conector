@@ -205,7 +205,7 @@
         l.positionen.map((p) => `<tr><td>${text(p.artikelnummer)}</td><td>${text(p.bezeichnung)}</td><td>${p.menge}</td></tr>`).join('') + '</table>';
     }
     if (l.fehlend && l.fehlend.length) {
-      html += `<p class="meldung fehler">Ohne Artikelnummer (im Center unter Verwalten → Preise eintragen): ${l.fehlend.map(text).join(', ')}</p>`;
+      html += `<p class="meldung${l.ok ? '' : ' fehler'}">Übersprungen, ohne Artikelnummer (im Center unter Verwalten → Preise eintragen): ${l.fehlend.map(text).join(', ')}</p>`;
     }
     return html;
   }

@@ -100,11 +100,12 @@ static bool aufloesen(const String &code, JsonDocument &antwort, String &fehler)
     return true;
 }
 
-static void uebergeben(const String &art, int id, const String &rueckmeldung, JsonDocument &doc) {
+static void uebergeben(const String &art, int id, const String &rueckmeldung, JsonArrayConst uebersprungen, JsonDocument &doc) {
     JsonDocument anfrage;
-    anfrage["art"]          = art;
-    anfrage["vorgang_id"]   = id;
-    anfrage["rueckmeldung"] = rueckmeldung;
+    anfrage["art"]           = art;
+    anfrage["vorgang_id"]    = id;
+    anfrage["rueckmeldung"]  = rueckmeldung;
+    anfrage["uebersprungen"] = uebersprungen;
     String body;
     serializeJson(anfrage, body);
 
@@ -159,8 +160,11 @@ static bool etikett(const String &code) {
 
     if (antwort["fehler"].is<const char *>()) return fehlschlag(antwort["fehler"].as<String>());
     if (antwort["bezahlt"] | false) return fehlschlag("Schon bezahlt");
-    if (antwort["fehlend"].size() > 0) return fehlschlag("Ohne Artikelnummer: " + antwort["fehlend"][0].as<String>() +
-                                                       (antwort["fehlend"].size() > 1 ? " und weitere" : ""));
+    // Positionen ohne Artikelnummer werden übersprungen; ganz ohne Artikelnummer gibt es nichts einzugeben
+    size_t uebersprungen = antwort["fehlend"].size();
+    if (antwort["positionen"].size() == 0 && uebersprungen > 0)
+        return fehlschlag("Keine Position mit Artikelnummer: " + antwort["fehlend"][0].as<String>() +
+                          (uebersprungen > 1 ? " und weitere" : ""));
     char kennung = art == "service" ? 's' : 'v';
     uint32_t sperre_ms = (uint32_t)(antwort["sperre_sekunden"] | 30) * 1000;
     if (gesperrt(kennung, id, sperre_ms)) return fehlschlag("Gerade schon eingegeben (Sperre " + String(sperre_ms / 1000) + " s)");
@@ -196,9 +200,10 @@ static bool etikett(const String &code) {
     doc["getippt"] = getippt;
     doc["codes"]   = codes.size();
     doc["ok"]      = true;
-    Serial.printf("[CONNECTOR] %s %d: %u Codes eingegeben\n", art.c_str(), id, (unsigned)getippt);
+    Serial.printf("[CONNECTOR] %s %d: %u Codes eingegeben, %u Positionen ohne Artikelnummer übersprungen\n",
+                  art.c_str(), id, (unsigned)getippt, (unsigned)uebersprungen);
 
-    if (cfg.rueckmeldung != "keine") uebergeben(art, id, cfg.rueckmeldung, doc);
+    if (cfg.rueckmeldung != "keine") uebergeben(art, id, cfg.rueckmeldung, antwort["fehlend"].as<JsonArrayConst>(), doc);
     letzter_setzen(doc);
     return true;
 }
