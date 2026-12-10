@@ -67,7 +67,7 @@ Zwei Chips braucht es, weil der ESP32-S3 nur einen USB-OTG-Port hat: Der Leser b
 
 | Leser | Bedeutung |
 |---|---|
-| weiß blinkend | Firmware-Upload läuft |
+| weiß blinkend | Firmware-Upload oder Tipper-Update läuft |
 | rot blinkend | kein Handscanner |
 | gelb blinkend | Tipper antwortet nicht oder ist von der Kasse nicht angenommen |
 | blau blinkend | Einrichtungsmodus (Access Point) |
@@ -83,6 +83,7 @@ Zwei Chips braucht es, weil der ESP32-S3 nur einen USB-OTG-Port hat: Der Leser b
 | orange | von der Kasse nicht als Tastatur angenommen |
 | lila | kein Ping vom Leser (UART-Kabel?) |
 | kurz weiß / rot | Code getippt / Fehler |
+| weiß | Firmware-Update über den Leser läuft |
 
 ## Web-Oberfläche des Lesers
 
@@ -99,7 +100,19 @@ Die Oberfläche zeigt:
 Unter „Testen, Update, Zurücksetzen“:
 - **Code verarbeiten** wie gescannt. Der Code wird wirklich in der Kasse eingegeben.
 - **Firmware und Web-Oberfläche hochladen** (OTA).
+- **Tipper-Firmware übertragen**, siehe „Tipper aktualisieren“.
 - **Alles zurücksetzen.**
+
+## Tipper aktualisieren
+
+Der Tipper hängt mit seiner nativen USB-Buchse an der Kasse, seine COM-Buchse ist im Betrieb nicht erreichbar. Deshalb läuft sein Update über den Leser, **über dieselbe UART-Leitung, an der Verkabelung ändert sich nichts.**
+
+1. In der Web-Oberfläche des Lesers unter „Testen, Update, Zurücksetzen“ die Datei `tipper_firmware.bin` (aus dem Release oder `.pio/build/tipper/firmware.bin`) wählen und „An Tipper übertragen“.
+2. Der Leser prüft die Datei: ESP-Image, höchstens so groß wie ein App-Slot, enthält die Tipper-Kennung `POSCONNECTOR-TIPPER-FW`. Die Leser-Firmware wird so abgelehnt.
+3. Er überträgt sie in Blöcken mit je 192 Byte (Befehle `U`/`D`/`E`, `include/uart_protokoll.h`), etwa eine Minute. Blöcke werden bei fehlender Antwort wiederholt. Beide LEDs leuchten bzw. blinken weiß, Scans werden verworfen.
+4. Der Tipper schreibt in den freien OTA-Slot, prüft die MD5 und startet neu. Die neue Version gilt erst als gültig, wenn sie den ersten Ping des Lesers beantwortet. Kommt binnen 60 s keiner, startet der Tipper wieder mit der vorherigen Version (Rollback).
+
+Einmalig braucht der Tipper eine Firmware mit dieser Funktion über seine COM-Buchse (`pio run -e tipper -t upload`). Bricht die Übertragung ab, läuft der Tipper mit der alten Firmware weiter.
 
 ## Entwicklung
 
@@ -117,12 +130,14 @@ pio device monitor               # serielles Log, 115200 Baud
 - `src/leser/`:
   - `scanner.cpp`: USB-Host-HID, aus dem `scanner_project`
   - `connector.cpp`: Auflösen, Tippen, Rückmeldung
-  - `verbindung.cpp`: UART
+  - `verbindung.cpp`: UART, auch die Übertragung der Tipper-Firmware
+  - `tipperupdate.cpp`: Upload und Prüfung der Tipper-Firmware, Ablauf des Updates
   - `wlan.cpp`: Web-Server
   - `health.cpp`: Meldung an die API alle 30 s
 - `src/tipper/`:
   - `tastatur.cpp`: TinyUSB-Tastatur
   - `main.cpp`: UART-Befehle
+  - `fernupdate.cpp`: Firmware-Update vom Leser, Rollback
 
 **Releases:** Bei jedem Push auf `main`/`master` baut der GitHub-Workflow beide Firmwares und legt ein Release an (`tools/release.py`):
 - `leser_vollstaendig.bin` und `tipper_vollstaendig.bin` für die Neuinstallation ab `0x0`
