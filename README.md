@@ -21,6 +21,8 @@ Zwei Chips braucht es, weil der ESP32-S3 nur einen USB-OTG-Port hat: Der Leser b
    - bei jedem Saisonverleihpreis.
 
    Erlaubt sind Ziffern, Buchstaben ohne Umlaute und Zeichen, aber keine Leerzeichen.
+
+   Jeder Ski ist fest mit der beim Anlegen gewählten Leistung verknüpft (eine Leistung, viele Ski), ein Bindungscheck mit der damals gültigen Bindungs-Leistung. Umbenennen einer Leistung ändert die Zuordnung also nicht. Ski aus der Zeit vor dieser Verknüpfung wurden einmalig über ihren Namen zugeordnet; wo das nicht eindeutig ging, zeigt der Bearbeiten-Dialog des Ski „Keine Leistung zugeordnet“ und man wählt sie dort aus.
 2. **Geräteschlüssel anlegen.** Unter Verwalten → Geräte einen Schlüssel mit dem Bereich **POS-Connector** anlegen. Ein Hardware-Scanner-Schlüssel reicht nicht, weil der Connector Vorgänge bezahlt setzen kann.
 3. **Optional einstellen.** Unter Verwalten → Einstellungen → Fremdkasse (POS-Connector):
    - **Ersatz-Artikelnummer:** gilt für Positionen ohne eigene Nummer. Ist sie leer, wird ein Vorgang mit nicht zugeordneten Positionen gar nicht eingegeben.
