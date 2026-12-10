@@ -1,0 +1,20 @@
+#pragma once
+#include <Arduino.h>
+
+// Firmware-Update des Tippers: Upload über die Web-Oberfläche nach LittleFS (/tipper.bin),
+// danach überträgt loop() die Datei per UART (verbindung.cpp: tipper_firmware_senden).
+
+// Upload-Teile aus dem Web-Server (async). Prüft Image-Kopf, Größe und Tipper-Kennung und bildet die MD5.
+void tipperupdate_upload(size_t index, const uint8_t *daten, size_t laenge, bool ende);
+// Nach dem Upload: true = angenommen und vorgemerkt, sonst grund
+bool tipperupdate_annehmen(String &grund);
+
+// Aus loop(): vorgemerktes Update ausführen (blockiert ca. eine Minute)
+void tipperupdate_loop();
+// Upload oder Übertragung läuft: keine Scans verarbeiten
+bool tipperupdate_laeuft();
+
+// Für /status: "" | "laedt" | "ok" | "fehlgeschlagen"
+String tipperupdate_status();
+uint8_t tipperupdate_prozent();
+String tipperupdate_fehler();

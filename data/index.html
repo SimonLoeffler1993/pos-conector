@@ -164,6 +164,12 @@
       <button type="button" id="update-fs">Web-Oberfläche hochladen</button>
       <p class="meldung" id="update-meldung"></p>
 
+      <label for="tipper-datei">Tipper-Firmware (tipper_firmware.bin)</label>
+      <input id="tipper-datei" type="file" accept=".bin">
+      <p class="hinweis">Wird über die UART-Leitung an den Tipper übertragen (etwa eine Minute), währenddessen keine Scans.</p>
+      <button type="button" id="update-tipper">An Tipper übertragen</button>
+      <p class="meldung" id="tipper-meldung"></p>
+
       <form method="post" action="/reset" onsubmit="return confirm('Alle Einstellungen löschen?')">
         <button type="submit" class="gefahr">Alle Einstellungen löschen</button>
       </form>
@@ -232,6 +238,7 @@
         ['API', s.api.server_url ? ja(s.api.ok, 'erreichbar', `nicht erreichbar (HTTP ${s.api.http_code})`) : ja(false, '', 'keine Server-Adresse')],
         ['Firmware', `Leser ${text(s.firmware)}${s.tipper.firmware ? ', Tipper ' + text(s.tipper.firmware) : ''}`],
       ]);
+      tipperUpdateAnzeigen(s.tipper);
       $('letzter').innerHTML = letzterVorgang(s.letzter, s.uptime_ms);
       if (!formulareGefuellt) {
         formulareFuellen(s);
@@ -264,6 +271,24 @@
     const antwort = await fetch('/update' + (fs ? '?fs=1' : ''), { method: 'POST', body: daten });
     $('update-meldung').textContent = await antwort.text();
   }
+  let tipperUpdateGestartet = false;
+  function tipperUpdateAnzeigen(t) {
+    if (!tipperUpdateGestartet && t.update_status !== 'laedt') return;
+    if (t.update_status === 'laedt') $('tipper-meldung').textContent = `Übertrage an den Tipper… ${t.update_prozent} Prozent`;
+    else if (t.update_status === 'ok') $('tipper-meldung').innerHTML = ja(true, `Tipper aktualisiert: ${text(t.firmware)}${t.update_fehler ? ' (' + text(t.update_fehler) + ')' : ''}`, '');
+    else if (t.update_status === 'fehlgeschlagen') $('tipper-meldung').innerHTML = ja(false, '', 'Update fehlgeschlagen: ' + text(t.update_fehler));
+  }
+  $('update-tipper').onclick = async () => {
+    const datei = $('tipper-datei').files[0];
+    if (!datei) return;
+    const daten = new FormData();
+    daten.append('update', datei);
+    $('tipper-meldung').textContent = 'Lädt hoch…';
+    const antwort = await fetch('/tipper-update', { method: 'POST', body: daten });
+    const meldung = await antwort.text();
+    $('tipper-meldung').innerHTML = ja(antwort.ok, text(meldung), text(meldung));
+    tipperUpdateGestartet = antwort.ok;
+  };
   $('update-firmware').onclick = () => hochladen('firmware', false);
   $('update-fs').onclick = () => hochladen('dateisystem', true);
 

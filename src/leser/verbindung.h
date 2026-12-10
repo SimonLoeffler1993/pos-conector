@@ -17,3 +17,7 @@ String tipper_firmware();
 // Code tippen lassen. Wartet, bis der Tipper fertig ist. Kein zweiter Versuch: ginge nur die Antwort
 // verloren, stünde der Code sonst doppelt in der Kasse. fehler bekommt den Grund.
 bool tipper_tippen(const String &code, String &fehler);
+
+// Firmware-Image (Datei ab Position 0) an den Tipper übertragen (Befehle U/D/E). Blockiert etwa eine Minute;
+// fortschritt bekommt nach jedem Block 0–100 (auch zum Weiterführen der LED). Nach Erfolg startet der Tipper neu.
+bool tipper_firmware_senden(Stream &datei, size_t groesse, const String &md5, void (*fortschritt)(uint8_t), String &fehler);

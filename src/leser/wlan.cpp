@@ -4,6 +4,7 @@
 #include "health.h"
 #include "verbindung.h"
 #include "connector.h"
+#include "tipperupdate.h"
 #include <WiFi.h>
 #include <ESPAsyncWebServer.h>
 #include <LittleFS.h>
@@ -77,6 +78,9 @@ static void registerRoutes() {
         tipper["antwortet"] = tipper_antwortet();
         tipper["bereit"]    = tipper_bereit();
         tipper["firmware"]  = tipper_firmware();
+        tipper["update_status"]  = tipperupdate_status();
+        tipper["update_prozent"] = tipperupdate_prozent();
+        tipper["update_fehler"]  = tipperupdate_fehler();
         JsonObject e = doc["einstellungen"].to<JsonObject>();
         e["rueckmeldung"]  = cfg.rueckmeldung;
         e["layout"]        = cfg.layout;
@@ -218,6 +222,18 @@ static void registerRoutes() {
             if (Update.end(true)) Serial.printf("Update erfolgreich: %u Bytes\n", index + len);
             else Update.printError(Serial);
         }
+    });
+
+    // /tipper-update – Tipper-Firmware (tipper_firmware.bin) hochladen; loop() überträgt sie danach per UART
+    server.on("/tipper-update", HTTP_POST, [](AsyncWebServerRequest *request) {
+        String grund;
+        if (tipperupdate_annehmen(grund)) {
+            request->send(200, "text/plain", "Datei angenommen, wird an den Tipper übertragen…");
+        } else {
+            request->send(400, "text/plain", grund);
+        }
+    }, [](AsyncWebServerRequest *request, String filename, size_t index, uint8_t *data, size_t len, bool final) {
+        tipperupdate_upload(index, data, len, final);
     });
 
     // /reset – alle Einstellungen löschen, Neustart in den Einrichtungsmodus

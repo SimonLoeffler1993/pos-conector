@@ -20,6 +20,7 @@
 #include "verbindung.h"
 #include "connector.h"
 #include "einstellungen.h"
+#include "tipperupdate.h"
 
 // loop() ruft die API auf, bei https mit TLS-Handshake: die standardmäßigen 8 KB Stack sind dafür knapp
 SET_LOOP_TASK_STACK_SIZE(16 * 1024);
@@ -44,7 +45,7 @@ void loop() {
     bool einrichtung = wlan_einrichtungsmodus();
     bool wlan_ok     = WiFi.status() == WL_CONNECTED;
     bool api_ok      = health_api_ok();
-    bool ota         = wlan_ota_laeuft();
+    bool ota         = wlan_ota_laeuft() || tipperupdate_laeuft();
     bool tipper_ok   = tipper_bereit();
     bool alles_ok    = scanner_connected && wlan_ok && server_konfiguriert() && api_ok && tipper_ok && !ota;
 
@@ -73,6 +74,7 @@ void loop() {
     led_update();
 
     verbindung_loop();
+    tipperupdate_loop();
 
     // Gescannten Code aus der Warteschlange verarbeiten
     char code[256];
