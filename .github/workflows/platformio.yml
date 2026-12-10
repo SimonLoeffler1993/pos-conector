@@ -1,0 +1,78 @@
+name: POS-Connector Release
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio/.cache
+          key: ${{ runner.os }}-pio
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: PlatformIO und esptool installieren
+        run: pip install --upgrade platformio esptool
+
+      - name: Version festlegen
+        id: version
+        run: |
+          VERSION="pc-$(date +%Y%m%d)-$(git rev-parse --short HEAD)"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "Version: $VERSION"
+
+      # Je Env bauen und gleich die Release-Dateien erzeugen: ändert sich die Projekt-Prüfsumme,
+      # leert PlatformIO beim nächsten Build die Ordner der anderen Envs
+      - name: Tipper bauen
+        env:
+          FIRMWARE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          pio run -e tipper
+          python tools/release.py bin tipper "${{ steps.version.outputs.version }}"
+
+      - name: Leser bauen
+        env:
+          FIRMWARE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          pio run -e leser
+          pio run -e leser -t buildfs
+          python tools/release.py bin leser "${{ steps.version.outputs.version }}"
+
+      - name: Release anlegen
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.version }}
+          name: POS-Connector ${{ steps.version.outputs.version }}
+          files: bin/*
+          body: |
+            ## POS-Connector ${{ steps.version.outputs.version }}
+
+            **Commit:** `${{ github.sha }}`
+
+            **Neuinstallation** (je ESP über den COM-Port, löscht alles):
+            ```bash
+            esptool.py --chip esp32s3 erase_flash
+            esptool.py --chip esp32s3 write_flash 0x0 leser_vollstaendig.bin    # ESP am Handscanner
+            esptool.py --chip esp32s3 write_flash 0x0 tipper_vollstaendig.bin   # ESP an der Fremdkasse
+            ```
+
+            **Update Leser**: in seiner Web-Oberfläche `leser_firmware.bin` und `leser_littlefs.bin` hochladen.
+            **Update Tipper** (Einstellungen hat er keine):
+            ```bash
+            esptool.py --chip esp32s3 write_flash 0xe000 tipper_boot_app0.bin 0x10000 tipper_firmware.bin
+            ```
