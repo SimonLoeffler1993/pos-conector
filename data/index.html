@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>POS-Connector</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #e8f0fe; color: #1e3a5f; padding: 1.5rem; }
+    main { max-width: 640px; margin: 0 auto; display: grid; gap: 1rem; }
+    h1 { font-size: 1.4rem; }
+    h2 { font-size: 1.05rem; margin-bottom: .8rem; }
+    .card { background: #fff; border-radius: 12px; padding: 1.25rem; border-top: 4px solid #2563eb; box-shadow: 0 2px 12px rgba(37, 99, 235, .12); }
+    .zeilen { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; font-size: .92rem; }
+    .zeilen span:nth-child(odd) { color: #64748b; }
+    .ok { color: #15803d; font-weight: 600; }
+    .fehler { color: #b91c1c; font-weight: 600; }
+    label { display: block; font-size: .85rem; font-weight: 600; margin: .7rem 0 .25rem; }
+    input, select { width: 100%; padding: .55rem .65rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: .95rem; }
+    .hinweis { font-size: .8rem; color: #64748b; margin-top: .25rem; }
+    .reihe { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .8rem; }
+    button { margin-top: 1rem; padding: .6rem 1rem; border: 0; border-radius: 8px; background: #2563eb; color: #fff; font-size: .95rem; cursor: pointer; }
+    button.zweit { background: #e2e8f0; color: #1e3a5f; }
+    button.gefahr { background: #dc2626; }
+    .meldung { margin-top: .6rem; font-size: .9rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; margin-top: .5rem; }
+    td, th { text-align: left; padding: .3rem .4rem; border-bottom: 1px solid #e2e8f0; }
+    details summary { cursor: pointer; font-weight: 600; }
+    .versteckt { display: none; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>POS-Connector</h1>
+
+  <section class="card" id="einrichtung-hinweis" hidden>
+    <h2>Einrichtung</h2>
+    <p>Kein WLAN eingetragen. WLAN, Server-Adresse und Geräteschlüssel eintragen, danach startet der POS-Connector neu.
+      Normale Barcodes werden auch ohne WLAN an die Kasse weitergegeben.</p>
+  </section>
+
+  <section class="card">
+    <h2>Status</h2>
+    <div class="zeilen" id="status"><span>Lädt…</span><span></span></div>
+  </section>
+
+  <section class="card">
+    <h2>Letzter Vorgang</h2>
+    <div id="letzter">Noch kein Scan seit dem Start.</div>
+  </section>
+
+  <section class="card">
+    <h2>Fremdkasse</h2>
+    <form method="post" action="/einstellungen">
+      <label for="rueckmeldung">Nach dem Eingeben in der Skiservice-App</label>
+      <select id="rueckmeldung" name="rueckmeldung">
+        <option value="keine">Nichts vermerken</option>
+        <option value="verlauf">Nur im Verlauf vermerken</option>
+        <option value="abgeholt">Als abgeholt markieren</option>
+        <option value="bezahlt_abgeholt">Als bezahlt und abgeholt markieren (ohne Quittung)</option>
+      </select>
+      <p class="hinweis">„Bezahlt“ gilt, sobald alles eingegeben ist, auch wenn der Bon in der Kasse noch abgebrochen wird.</p>
+
+      <div class="reihe">
+        <div>
+          <label for="layout">Tastaturlayout der Kasse</label>
+          <select id="layout" name="layout">
+            <option value="de">Deutsch (QWERTZ)</option>
+            <option value="us">Englisch (US)</option>
+          </select>
+        </div>
+        <div>
+          <label for="ende">Taste nach jedem Code</label>
+          <select id="ende" name="ende">
+            <option value="enter">Enter</option>
+            <option value="tab">Tab</option>
+            <option value="keins">Keine</option>
+          </select>
+        </div>
+        <div>
+          <label for="zeichen_ms">Pause je Taste (ms)</label>
+          <input id="zeichen_ms" name="zeichen_ms" type="number" min="2" max="200">
+        </div>
+        <div>
+          <label for="code_ms">Pause nach jedem Code (ms)</label>
+          <input id="code_ms" name="code_ms" type="number" min="0" max="2000">
+        </div>
+        <div>
+          <label for="menge_modus">Menge</label>
+          <select id="menge_modus" name="menge_modus">
+            <option value="wiederholen">Code mehrfach eingeben</option>
+            <option value="praefix">Menge vor den Code setzen</option>
+          </select>
+        </div>
+        <div>
+          <label for="menge_trenner">Trennzeichen Menge</label>
+          <input id="menge_trenner" name="menge_trenner" maxlength="8">
+          <p class="hinweis">z.B. * ergibt 3*4711</p>
+        </div>
+        <div>
+          <label for="start_code">Code vor jedem Vorgang</label>
+          <input id="start_code" name="start_code" maxlength="64">
+        </div>
+        <div>
+          <label for="end_code">Code nach jedem Vorgang</label>
+          <input id="end_code" name="end_code" maxlength="64">
+        </div>
+      </div>
+      <p class="hinweis">Optional, z.B. ein Kunden- oder Abschluss-Code der Kasse.</p>
+      <button type="submit">Speichern</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Skiservice-App</h2>
+    <form method="post" action="/einstellungen" id="api-formular">
+      <label for="server_url">Server-Adresse der API</label>
+      <input id="server_url" name="server_url" placeholder="https://api.example.de oder http://192.168.1.10:8000">
+      <label for="name">Name</label>
+      <input id="name" name="name" maxlength="50" placeholder="z.B. Fremdkasse Laden">
+      <label for="api_schluessel">Geräteschlüssel (Bereich POS-Connector)</label>
+      <input id="api_schluessel" name="api_schluessel" type="password" autocomplete="off" placeholder="leer lassen = unverändert">
+      <p class="hinweis" id="schluessel-status"></p>
+      <label><input type="checkbox" name="api_schluessel_loeschen" value="1" style="width:auto"> Schlüssel entfernen</label>
+      <button type="submit">Speichern</button>
+      <button type="button" class="zweit" id="testapi">API testen</button>
+      <p class="meldung" id="testapi-meldung"></p>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>WLAN</h2>
+    <form method="post" action="/save" id="wlan-formular">
+      <label for="ssid">WLAN-Name (SSID)</label>
+      <input id="ssid" name="ssid" required>
+      <label for="password">Passwort</label>
+      <input id="password" name="password" type="password">
+      <div id="wlan-api-felder" class="versteckt">
+        <label for="w_server_url">Server-Adresse der API</label>
+        <input id="w_server_url" name="server_url" disabled>
+        <label for="w_name">Name</label>
+        <input id="w_name" name="name" maxlength="50" disabled>
+        <label for="w_api_schluessel">Geräteschlüssel (Bereich POS-Connector)</label>
+        <input id="w_api_schluessel" name="api_schluessel" type="password" autocomplete="off" disabled>
+      </div>
+      <button type="submit">Speichern und neu starten</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>Testen, Update, Zurücksetzen</summary>
+      <label for="testcode">Code verarbeiten wie gescannt</label>
+      <input id="testcode" placeholder="Etikett-URL oder Barcode">
+      <p class="hinweis">Achtung: wird wirklich in der Kasse eingegeben.</p>
+      <button type="button" id="testcode-senden">Verarbeiten</button>
+      <p class="meldung" id="testcode-meldung"></p>
+
+      <label for="firmware">Firmware (firmware.bin)</label>
+      <input id="firmware" type="file" accept=".bin">
+      <button type="button" id="update-firmware">Firmware hochladen</button>
+      <label for="dateisystem">Web-Oberfläche (littlefs.bin)</label>
+      <input id="dateisystem" type="file" accept=".bin">
+      <button type="button" id="update-fs">Web-Oberfläche hochladen</button>
+      <p class="meldung" id="update-meldung"></p>
+
+      <form method="post" action="/reset" onsubmit="return confirm('Alle Einstellungen löschen?')">
+        <button type="submit" class="gefahr">Alle Einstellungen löschen</button>
+      </form>
+    </details>
+  </section>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const ja = (wert, gut, schlecht) => `<span class="${wert ? 'ok' : 'fehler'}">${wert ? gut : schlecht}</span>`;
+  const text = (s) => String(s ?? '').replace(/[&<>"]/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[z]));
+  let formulareGefuellt = false;
+
+  function zeilen(liste) {
+    return liste.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('');
+  }
+
+  function letzterVorgang(l, jetztMs) {
+    if (!l || !l.code) return 'Noch kein Scan seit dem Start.';
+    const vor = Math.max(0, Math.round((jetztMs - l.vor_ms) / 1000));
+    const kopf = [
+      ['Vor', `${vor} s`],
+      ['Code', text(l.code)],
+      ['Art', l.art === 'service' ? 'Skiservice' : l.art === 'verleih' ? 'Verleih' : 'Fremdcode (durchgereicht)'],
+    ];
+    if (l.name) kopf.push(['Vorgang', text(l.name) + (l.kunde ? ', ' + text(l.kunde) : '')]);
+    kopf.push(['Ergebnis', l.ok ? `<span class="ok">Eingegeben${l.codes ? ` (${l.getippt} Codes)` : ''}</span>` : `<span class="fehler">${text(l.fehler)}</span>`]);
+    if (l.rueckmeldung) kopf.push(['Skiservice-App', text(l.rueckmeldung)]);
+    if (l.rueckmeldung_fehler) kopf.push(['Skiservice-App', `<span class="fehler">Rückmeldung fehlgeschlagen: ${text(l.rueckmeldung_fehler)}</span>`]);
+    let html = `<div class="zeilen">${zeilen(kopf)}</div>`;
+    if (l.positionen && l.positionen.length) {
+      html += '<table><tr><th>Artikelnummer</th><th>Bezeichnung</th><th>Menge</th></tr>' +
+        l.positionen.map((p) => `<tr><td>${text(p.artikelnummer)}</td><td>${text(p.bezeichnung)}</td><td>${p.menge}</td></tr>`).join('') + '</table>';
+    }
+    if (l.fehlend && l.fehlend.length) {
+      html += `<p class="meldung fehler">Ohne Artikelnummer (im Center unter Verwalten → Preise eintragen): ${l.fehlend.map(text).join(', ')}</p>`;
+    }
+    return html;
+  }
+
+  function formulareFuellen(s) {
+    const e = s.einstellungen;
+    for (const id of ['rueckmeldung', 'layout', 'ende', 'zeichen_ms', 'code_ms', 'menge_modus', 'menge_trenner', 'start_code', 'end_code']) $(id).value = e[id];
+    $('server_url').value = s.api.server_url;
+    $('name').value = s.api.name;
+    $('ssid').value = s.wlan.ssid;
+    $('schluessel-status').textContent = `Geräteschlüssel ist ${s.api.schluessel_gesetzt ? 'gesetzt' : 'nicht gesetzt'}.`;
+    // Im Einrichtungsmodus Server, Name und Schlüssel gleich mit dem WLAN speichern
+    if (!s.wlan.ssid) {
+      $('einrichtung-hinweis').hidden = false;
+      $('wlan-api-felder').classList.remove('versteckt');
+      for (const id of ['w_server_url', 'w_name', 'w_api_schluessel']) $(id).disabled = false;
+      $('w_server_url').value = s.api.server_url;
+      $('w_name').value = s.api.name;
+    }
+  }
+
+  async function laden() {
+    try {
+      const s = await (await fetch('/status')).json();
+      $('status').innerHTML = zeilen([
+        ['Handscanner', ja(s.usb_scanner, 'verbunden', 'nicht verbunden')],
+        ['Tipper', s.tipper.antwortet ? ja(s.tipper.bereit, 'an der Kasse bereit', 'antwortet, aber nicht an der Kasse angenommen') : ja(false, '', 'antwortet nicht (UART-Kabel?)')],
+        ['WLAN', s.wlan.verbunden ? `${ja(true, 'verbunden', '')} ${text(s.wlan.ssid)} (${s.wlan.rssi} dBm)` : ja(false, '', s.wlan.ssid ? 'nicht verbunden' : 'nicht eingerichtet')],
+        ['IP', text(s.wlan.ip)],
+        ['API', s.api.server_url ? ja(s.api.ok, 'erreichbar', `nicht erreichbar (HTTP ${s.api.http_code})`) : ja(false, '', 'keine Server-Adresse')],
+        ['Firmware', `Leser ${text(s.firmware)}${s.tipper.firmware ? ', Tipper ' + text(s.tipper.firmware) : ''}`],
+      ]);
+      $('letzter').innerHTML = letzterVorgang(s.letzter, s.uptime_ms);
+      if (!formulareGefuellt) {
+        formulareFuellen(s);
+        formulareGefuellt = true;
+      }
+    } catch (fehler) {
+      $('status').innerHTML = zeilen([['Fehler', ja(false, '', 'Keine Verbindung zum POS-Connector')]]);
+    }
+  }
+
+  $('testapi').onclick = async () => {
+    $('testapi-meldung').textContent = 'Prüfe…';
+    const e = await (await fetch('/testapi')).json();
+    $('testapi-meldung').innerHTML = ja(e.ok, text(e.meldung), text(e.meldung));
+  };
+
+  $('testcode-senden').onclick = async () => {
+    const daten = new URLSearchParams({ code: $('testcode').value });
+    const e = await (await fetch('/testcode', { method: 'POST', body: daten })).json();
+    $('testcode-meldung').innerHTML = ja(e.ok, text(e.meldung), text(e.meldung));
+    setTimeout(laden, 1500);
+  };
+
+  async function hochladen(feld, fs) {
+    const datei = $(feld).files[0];
+    if (!datei) return;
+    const daten = new FormData();
+    daten.append('update', datei);
+    $('update-meldung').textContent = 'Lädt hoch…';
+    const antwort = await fetch('/update' + (fs ? '?fs=1' : ''), { method: 'POST', body: daten });
+    $('update-meldung').textContent = await antwort.text();
+  }
+  $('update-firmware').onclick = () => hochladen('firmware', false);
+  $('update-fs').onclick = () => hochladen('dateisystem', true);
+
+  laden();
+  setInterval(laden, 3000);
+</script>
+</body>
+</html>

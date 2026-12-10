@@ -1,0 +1,41 @@
+#pragma once
+#include <Arduino.h>
+
+struct AppConfig {
+    String ssid;
+    String password;
+    // Adresse des Backends ohne Pfad, z.B. http://192.168.1.10:8000
+    String serverUrl;
+    // Name des POS-Connectors, erscheint im Verlauf der Skiservice-App
+    String name;
+    // Geräteschlüssel "POS-Connector" aus dem Center (Verwalten → Geräte), geht als X-Geraete-Schluessel mit
+    String apiSchluessel;
+
+    // Was die Skiservice-App nach dem Eingeben vermerkt: keine | verlauf | abgeholt | bezahlt_abgeholt
+    String rueckmeldung = "verlauf";
+    // Tastaturlayout der Fremdkasse: de | us
+    String layout = "de";
+    int    zeichenMs = 8;
+    int    codeMs = 50;
+    // Taste nach jedem Code: enter | tab | keins
+    String ende = "enter";
+    // true = Menge als Präfix (z.B. "3*4711"), false = Code so oft eingeben wie die Menge
+    bool   mengePraefix = false;
+    String mengeTrenner = "*";
+    // Optional vor dem ersten bzw. nach dem letzten Code eines Vorgangs
+    String startCode;
+    String endCode;
+};
+
+// Einstellungen liegen im NVS (Preferences), damit ein Firmware- oder Dateisystem-Update sie nicht löscht
+void einstellungen_init();
+AppConfig einstellungen_laden();
+void einstellungen_speichern(const AppConfig &cfg);
+void einstellungen_loeschen();
+
+bool wlan_konfiguriert();
+bool server_konfiguriert();
+// Server-Adresse + Pfad, z.B. api_url("/api/v1/health")
+String api_url(const char *pfad);
+// Konfigurationszeile für den Tipper (UART-Befehl K)
+String tipper_konfig(const AppConfig &cfg);
