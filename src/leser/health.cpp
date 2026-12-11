@@ -5,6 +5,7 @@
 #include "api_client.h"
 #include "scanner.h"
 #include "verbindung.h"
+#include "update.h"
 
 static const uint32_t INTERVALL_OK_MS     = 30000;
 static const uint32_t INTERVALL_FEHLER_MS = 10000;
@@ -15,6 +16,8 @@ static volatile int      letzter_http_code  = 0;
 static volatile uint32_t letzte_pruefung_ms = 0;
 static volatile bool     schon_geprueft     = false;
 static TaskHandle_t      health_task        = nullptr;
+// Registrierung im Center laut letzter Antwort: "ja", "gesperrt", "nein" oder "" (noch nicht gemeldet)
+static char              registrierung[12]  = "";
 
 // Meldet den POS-Connector beim Backend an und prüft dabei API und Datenbank
 static void pruefen() {
@@ -24,7 +27,12 @@ static void pruefen() {
     meldung["firmware"]    = FIRMWARE_VERSION;
     meldung["ip"]          = WiFi.localIP().toString();
     meldung["usb_scanner"] = scanner_connected;
+    meldung["chip_id"]     = WiFi.macAddress();
     meldung["tipper"]      = tipper_bereit();
+    meldung["tipper_firmware"] = tipper_firmware();
+    meldung["update_faehig"]   = true;
+    meldung["update_status"]   = update_status();
+    meldung["update_fehler"]   = update_fehler();
     String body;
     serializeJson(meldung, body);
 
@@ -33,9 +41,34 @@ static void pruefen() {
     api.http.addHeader("Content-Type", "application/json");
     int code = api.http.POST(body);
     String grund = code < 0 ? api.fehler(code) : "";
+    String text  = code == 200 ? api.http.getString() : "";
     api.http.end();
 
     bool ok = code == 200;
+    // "update": true = im Center wurde ein Firmware-Update angestoßen
+    bool update_gewuenscht = false;
+    if (ok) {
+        JsonDocument antwort;
+        if (!deserializeJson(antwort, text)) {
+            update_gewuenscht = antwort["update"] | false;
+            const char *stand = antwort["registriert"] | "nein";
+            // Registrierung entfernt oder Token unbekannt: verwerfen, dann erscheint er im Center wieder als neu
+            if (strcmp(stand, "nein") == 0 && pos_token().length()) {
+                Serial.println("[REGISTRIERUNG] Token im Center nicht (mehr) bekannt, verworfen");
+                pos_token_setzen("");
+            }
+            const char *neu = antwort["registrierung"] | "";
+            if (strncmp(neu, "pk_", 3) == 0) {
+                pos_token_setzen(neu);
+                Serial.println("[REGISTRIERUNG] Token aus dem Center gespeichert");
+                // Gleich noch einmal melden: das bestätigt die Registrierung im Center
+                xTaskNotifyGive(xTaskGetCurrentTaskHandle());
+                stand = "nein";
+            }
+            if (strcmp(registrierung, stand) != 0) Serial.printf("[REGISTRIERUNG] %s\n", stand);
+            strlcpy(registrierung, stand, sizeof(registrierung));
+        }
+    }
     if (ok != api_ok || !schon_geprueft) {
         Serial.printf("[HEALTH] API %s (HTTP %d) %s\n", ok ? "erreichbar" : "NICHT erreichbar", code,
                       code == 401 || code == 403 ? "Geräteschlüssel fehlt oder ist ungültig" : grund.c_str());
@@ -44,6 +77,7 @@ static void pruefen() {
     letzter_http_code  = code;
     letzte_pruefung_ms = millis();
     schon_geprueft     = true;
+    if (update_gewuenscht) update_anfordern();
 }
 
 // Läuft getrennt von loop(), damit ein langsamer Server weder Scans noch die LED blockiert
@@ -68,6 +102,10 @@ void health_init() {
 
 void health_jetzt_pruefen() {
     if (health_task) xTaskNotifyGive(health_task);
+}
+
+String health_registrierung() {
+    return String(registrierung);
 }
 
 bool health_api_ok() {

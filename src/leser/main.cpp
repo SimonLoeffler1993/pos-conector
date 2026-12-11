@@ -21,6 +21,7 @@
 #include "connector.h"
 #include "einstellungen.h"
 #include "tipperupdate.h"
+#include "update.h"
 
 // loop() ruft die API auf, bei https mit TLS-Handshake: die standardmäßigen 8 KB Stack sind dafür knapp
 SET_LOOP_TASK_STACK_SIZE(16 * 1024);
@@ -45,9 +46,10 @@ void loop() {
     bool einrichtung = wlan_einrichtungsmodus();
     bool wlan_ok     = WiFi.status() == WL_CONNECTED;
     bool api_ok      = health_api_ok();
-    bool ota         = wlan_ota_laeuft() || tipperupdate_laeuft();
+    bool ota         = wlan_ota_laeuft() || tipperupdate_laeuft() || update_laeuft();
+    bool registriert = health_registrierung() == "ja";
     bool tipper_ok   = tipper_bereit();
-    bool alles_ok    = scanner_connected && wlan_ok && server_konfiguriert() && api_ok && tipper_ok && !ota;
+    bool alles_ok    = scanner_connected && wlan_ok && server_konfiguriert() && api_ok && registriert && tipper_ok && !ota;
 
     // USB-Scanner ein- oder ausgesteckt: gleich beim Backend melden
     if (scanner_connected != scanner_vorher) {
@@ -65,6 +67,7 @@ void loop() {
         else if (!wlan_ok)              led_blink_green_twice_start();
         else if (!server_konfiguriert()) led_blink_orange_twice_start();
         else if (!api_ok)               led_blink_purple_twice_start();
+        else if (!registriert)          led_blink_cyan_twice_start();
         letzte_blinkfolge = millis();
     }
     if (alles_ok && led_blink_done() && !status_led_gesetzt) {

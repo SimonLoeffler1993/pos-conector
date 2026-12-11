@@ -11,6 +11,8 @@ void health_init();
 // Sofort neu prüfen, z.B. nach dem Ändern der Server-Adresse
 void health_jetzt_pruefen();
 
+// Registrierung im Center laut letzter Meldung: "ja", "gesperrt", "nein" oder "" (unbekannt)
+String health_registrierung();
 // API zuletzt erreichbar (HTTP 200)
 bool health_api_ok();
 // Letzter HTTP-Code, negativ bei Verbindungsfehler, 0 = noch nicht geprüft

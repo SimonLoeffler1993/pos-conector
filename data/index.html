@@ -227,6 +227,28 @@
     }
   }
 
+  // Registrierung im Center: erst danach löst der Connector Etiketten auf
+  function registrierungText(api) {
+    switch (api.registrierung) {
+      case 'ja': return ja(true, 'im Center registriert', '');
+      case 'gesperrt': return ja(false, '', 'im Center gesperrt');
+      case 'nein': return ja(false, '', 'wartet auf Registrierung im Center (Verwalten → Hardware-Scanner), Chip-ID vergleichen');
+      default: return 'unbekannt (API noch nicht erreicht)';
+    }
+  }
+
+  // Selbst-Update, im Center angestoßen
+  function selbstUpdateText(u) {
+    if (!u) return '';
+    switch (u.status) {
+      case 'pruefe': return ' – prüft auf neue Firmware…';
+      case 'laedt': return ' – lädt und installiert…';
+      case 'aktuell': return ' – geprüft: aktuell';
+      case 'fehlgeschlagen': return ' – ' + ja(false, '', 'Update fehlgeschlagen: ' + text(u.fehler));
+      default: return '';
+    }
+  }
+
   async function laden() {
     try {
       const s = await (await fetch('/status')).json();
@@ -236,7 +258,9 @@
         ['WLAN', s.wlan.verbunden ? `${ja(true, 'verbunden', '')} ${text(s.wlan.ssid)} (${s.wlan.rssi} dBm)` : ja(false, '', s.wlan.ssid ? 'nicht verbunden' : 'nicht eingerichtet')],
         ['IP', text(s.wlan.ip)],
         ['API', s.api.server_url ? ja(s.api.ok, 'erreichbar', `nicht erreichbar (HTTP ${s.api.http_code})`) : ja(false, '', 'keine Server-Adresse')],
-        ['Firmware', `Leser ${text(s.firmware)}${s.tipper.firmware ? ', Tipper ' + text(s.tipper.firmware) : ''}`],
+        ['Registrierung', registrierungText(s.api)],
+        ['Chip-ID', text(s.api.chip_id)],
+        ['Firmware', `Leser ${text(s.firmware)}${s.tipper.firmware ? ', Tipper ' + text(s.tipper.firmware) : ''}${selbstUpdateText(s.selbst_update)}`],
       ]);
       tipperUpdateAnzeigen(s.tipper);
       $('letzter').innerHTML = letzterVorgang(s.letzter, s.uptime_ms);

@@ -5,6 +5,7 @@
 #include "verbindung.h"
 #include "connector.h"
 #include "tipperupdate.h"
+#include "update.h"
 #include <WiFi.h>
 #include <ESPAsyncWebServer.h>
 #include <LittleFS.h>
@@ -74,6 +75,11 @@ static void registerRoutes() {
         api["ok"]                 = health_api_ok();
         api["http_code"]          = health_http_code();
         api["vor_s"]              = health_vor_sekunden();
+        api["chip_id"]            = WiFi.macAddress();
+        api["registrierung"]      = health_registrierung();
+        JsonObject su = doc["selbst_update"].to<JsonObject>();
+        su["status"] = update_status();
+        su["fehler"] = update_fehler();
         JsonObject tipper = doc["tipper"].to<JsonObject>();
         tipper["antwortet"] = tipper_antwortet();
         tipper["bereit"]    = tipper_bereit();

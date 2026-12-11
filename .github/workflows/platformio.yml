@@ -6,6 +6,12 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -71,8 +77,40 @@ jobs:
             esptool.py --chip esp32s3 write_flash 0x0 tipper_vollstaendig.bin   # ESP an der Fremdkasse
             ```
 
-            **Update Leser**: in seiner Web-Oberfläche `leser_firmware.bin` und `leser_littlefs.bin` hochladen.
+            **Update über das Center** (Verwalten → Hardware-Scanner → POS-Connectoren): der Leser lädt
+            diese Version von GitHub Pages und aktualisiert zuerst den Tipper, dann sich selbst.
+
+            **Update Leser** von Hand: in seiner Web-Oberfläche `leser_firmware.bin` und `leser_littlefs.bin` hochladen.
             **Update Tipper** (Einstellungen hat er keine):
             ```bash
             esptool.py --chip esp32s3 write_flash 0xe000 tipper_boot_app0.bin 0x10000 tipper_firmware.bin
             ```
+
+      # Selbst-Update: der Leser lädt manifest.json und die Dateien von GitHub Pages (src/leser/update.cpp)
+      - name: Seite für GitHub Pages zusammenstellen
+        run: |
+          python tools/release.py pages bin site/firmware
+          cat > site/index.html <<'HTML'
+          <!DOCTYPE html>
+          <html lang="de"><meta charset="utf-8"><title>POS-Connector Firmware</title>
+          <h1>POS-Connector Firmware</h1>
+          <p>Neueste Version: siehe <a href="firmware/manifest.json">manifest.json</a>.
+          Aktualisiert wird über das Center (Verwalten → Hardware-Scanner), Dateien zur Neuinstallation in den
+          <a href="https://github.com/${{ github.repository }}/releases/latest">Releases</a>.</p>
+          </html>
+          HTML
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  pages:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Firmware veröffentlichen
+        id: deployment
+        uses: actions/deploy-pages@v4

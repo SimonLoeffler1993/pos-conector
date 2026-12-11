@@ -33,6 +33,11 @@ AppConfig einstellungen_laden();
 void einstellungen_speichern(const AppConfig &cfg);
 void einstellungen_loeschen();
 
+// Registrierungs-Token pk_… aus dem Center (einmalig mit der Antwort auf /melden), geht als
+// X-Posconnector-Token an die eigene API. Eigener NVS-Schlüssel, damit Speichern der Einstellungen es nicht berührt
+String pos_token();
+void pos_token_setzen(const String &token);
+
 bool wlan_konfiguriert();
 bool server_konfiguriert();
 // Server-Adresse + Pfad, z.B. api_url("/api/v1/health")

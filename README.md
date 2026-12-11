@@ -24,7 +24,12 @@ Zwei Chips braucht es, weil der ESP32-S3 nur einen USB-OTG-Port hat: Der Leser b
 
    Jeder Ski ist fest mit der beim Anlegen gewählten Leistung verknüpft (eine Leistung, viele Ski), ein Bindungscheck mit der damals gültigen Bindungs-Leistung. Umbenennen einer Leistung ändert die Zuordnung also nicht. Ski aus der Zeit vor dieser Verknüpfung wurden einmalig über ihren Namen zugeordnet; wo das nicht eindeutig ging, zeigt der Bearbeiten-Dialog des Ski „Keine Leistung zugeordnet“ und man wählt sie dort aus.
 2. **Geräteschlüssel anlegen.** Unter Verwalten → Geräte einen Schlüssel mit dem Bereich **POS-Connector** anlegen. Ein Hardware-Scanner-Schlüssel reicht nicht, weil der Connector Vorgänge bezahlt setzen kann.
-3. **Optional einstellen.** Unter Verwalten → Einstellungen → Fremdkasse (POS-Connector):
+3. **Connector registrieren (Pflicht).** Der Connector tippt in die Fremdkasse und kann Vorgänge bezahlt setzen. Deshalb löst er Etiketten erst auf, wenn er im Center registriert ist, **immer, auch während der Übergangszeit ohne Schlüsselpflicht.** Den eingeschalteten Leser zeigt das Center unter Verwalten → Hardware-Scanner → POS-Connectoren als „wartet auf Registrierung“, spätestens nach 30 s.
+   - Die **Chip-ID** dort mit der in der Web-Oberfläche des Lesers vergleichen, dann „Registrieren“.
+   - Mit seiner nächsten Meldung bekommt der Leser einmalig ein eigenes Token und speichert es. Das Token geht nur an dieselbe Absender-Adresse, höchstens 10 Minuten lang.
+   - Danach zeigt das Center „registriert“, die LED hört auf, türkis zu blinken.
+   - Sperren und Entfernen geht dort ebenfalls. Nach dem Entfernen verwirft der Leser sein Token und muss neu registriert werden. „Alles zurücksetzen“ löscht das Token ebenfalls.
+4. **Optional einstellen.** Unter Verwalten → Einstellungen → Fremdkasse (POS-Connector):
    - **Ersatz-Artikelnummer:** gilt für Positionen ohne eigene Nummer. Ist sie leer, wird ein Vorgang mit nicht zugeordneten Positionen gar nicht eingegeben.
    - **Sperre bei erneutem Scan** (Standard 30 s): Ein zweiter Scan desselben Vorgangs innerhalb dieser Zeit wird nicht noch einmal eingegeben.
 
@@ -67,13 +72,14 @@ Zwei Chips braucht es, weil der ESP32-S3 nur einen USB-OTG-Port hat: Der Leser b
 
 | Leser | Bedeutung |
 |---|---|
-| weiß blinkend | Firmware-Upload oder Tipper-Update läuft |
+| weiß blinkend | Firmware-Update, Firmware-Upload oder Tipper-Update läuft |
 | rot blinkend | kein Handscanner |
 | gelb blinkend | Tipper antwortet nicht oder ist von der Kasse nicht angenommen |
 | blau blinkend | Einrichtungsmodus (Access Point) |
 | grün blinkend | kein WLAN |
 | orange blinkend | keine Server-Adresse |
 | lila blinkend | API nicht erreichbar |
+| türkis blinkend | nicht im Center registriert (oder gesperrt): Etiketten werden nicht aufgelöst |
 | dauerhaft grün | bereit |
 | nach einem Scan 2× grün / schnell rot | eingegeben / nicht eingegeben |
 
@@ -103,7 +109,16 @@ Unter „Testen, Update, Zurücksetzen“:
 - **Tipper-Firmware übertragen**, siehe „Tipper aktualisieren“.
 - **Alles zurücksetzen.**
 
-## Tipper aktualisieren
+## Firmware über das Center aktualisieren
+
+Im Center unter Verwalten → Hardware-Scanner → POS-Connectoren beim Connector „Firmware aktualisieren“. Das geht auch ohne Registrierung, aber nur, wenn der Tipper an der Kasse bereit ist. Der Leser erfährt es mit seiner nächsten Meldung (spätestens nach 30 s) und lädt dann selbst von GitHub Pages (`https://simonloeffler1993.github.io/pos-conector/firmware/manifest.json`, fest eingebaut, die API kann keine andere Quelle vorgeben):
+
+1. Hat der Tipper eine andere Version, lädt der Leser `tipper_firmware.bin` (Größe und MD5 aus dem Manifest, dazu die Tipper-Kennung) und überträgt sie wie unten beschrieben. Schlägt das fehl, bleibt auch der Leser auf seiner Version.
+2. Danach installiert er `leser_littlefs.bin` und `leser_firmware.bin` und startet neu.
+
+Während des Updates blinkt die LED weiß und Scans werden verworfen. Den Stand zeigen das Center und die Web-Oberfläche. Dafür muss einmalig im GitHub-Repo unter Settings → Pages als Quelle „GitHub Actions“ eingestellt sein. Ältere Firmware ohne diese Funktion wird ein letztes Mal von Hand über die Web-Oberfläche aktualisiert.
+
+## Tipper von Hand aktualisieren
 
 Der Tipper hängt mit seiner nativen USB-Buchse an der Kasse, seine COM-Buchse ist im Betrieb nicht erreichbar. Deshalb läuft sein Update über den Leser, **über dieselbe UART-Leitung, an der Verkabelung ändert sich nichts.**
 
@@ -133,7 +148,8 @@ pio device monitor               # serielles Log, 115200 Baud
   - `verbindung.cpp`: UART, auch die Übertragung der Tipper-Firmware
   - `tipperupdate.cpp`: Upload und Prüfung der Tipper-Firmware, Ablauf des Updates
   - `wlan.cpp`: Web-Server
-  - `health.cpp`: Meldung an die API alle 30 s
+  - `health.cpp`: Meldung an die API alle 30 s, Registrierungs-Token, Update-Anforderung
+  - `update.cpp`: Selbst-Update von GitHub Pages (erst Tipper, dann Leser)
 - `src/tipper/`:
   - `tastatur.cpp`: TinyUSB-Tastatur
   - `main.cpp`: UART-Befehle
@@ -142,3 +158,6 @@ pio device monitor               # serielles Log, 115200 Baud
 **Releases:** Bei jedem Push auf `main`/`master` baut der GitHub-Workflow beide Firmwares und legt ein Release an (`tools/release.py`):
 - `leser_vollstaendig.bin` und `tipper_vollstaendig.bin` für die Neuinstallation ab `0x0`
 - die Einzelteile für Updates
+- `<env>_manifest.json` mit Offsets und dem Block `ota` (Größe + MD5)
+
+Danach veröffentlicht er auf GitHub Pages `firmware/manifest.json` mit `leser_firmware.bin`, `leser_littlefs.bin` und `tipper_firmware.bin` (`tools/release.py pages`), daraus aktualisiert sich der Leser.

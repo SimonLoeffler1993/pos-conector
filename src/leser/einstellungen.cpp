@@ -48,6 +48,9 @@ static AppConfig bereinigen(AppConfig cfg) {
 // Zwischenspeicher, damit loop() nicht bei jedem Durchlauf das NVS liest
 static AppConfig cache;
 static bool cache_gueltig = false;
+// Registrierungs-Token (eigener NVS-Schlüssel pos_token)
+static String token_cache;
+static bool   token_gueltig = false;
 // Webserver, loop() und Health-Task lesen gleichzeitig
 static SemaphoreHandle_t sperre = nullptr;
 
@@ -124,6 +127,7 @@ void einstellungen_loeschen() {
     prefs.clear();
     prefs.end();
     cache_gueltig = false;
+    token_gueltig = false;
 }
 
 // Einrichtung aus einem Webflasher übernehmen: Partition "wcfg" enthält "WCFG" + JSON + \0.
@@ -164,6 +168,29 @@ void einstellungen_init() {
     prefs.begin(NAMENSRAUM, false);
     prefs.end();
     webflasher_einrichtung_uebernehmen();
+}
+
+String pos_token() {
+    Sperre s;
+    if (!token_gueltig) {
+        Preferences prefs;
+        prefs.begin(NAMENSRAUM, true);
+        token_cache = text(prefs, "pos_token", "");
+        prefs.end();
+        token_gueltig = true;
+    }
+    return token_cache;
+}
+
+void pos_token_setzen(const String &token) {
+    Sperre s;
+    Preferences prefs;
+    prefs.begin(NAMENSRAUM, false);
+    if (token.length()) prefs.putString("pos_token", token);
+    else if (prefs.isKey("pos_token")) prefs.remove("pos_token");
+    prefs.end();
+    token_cache = token;
+    token_gueltig = true;
 }
 
 bool wlan_konfiguriert() {

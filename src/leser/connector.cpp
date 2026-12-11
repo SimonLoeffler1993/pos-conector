@@ -85,6 +85,10 @@ static bool aufloesen(const String &code, JsonDocument &antwort, String &fehler)
     String text = status > 0 ? api.http.getString() : api.fehler(status);
     api.http.end();
 
+    if (status == 403 && text.indexOf("posconnector_nicht_registriert") >= 0) {
+        fehler = "Nicht im Center registriert (Verwalten → Hardware-Scanner)";
+        return false;
+    }
     if (status == 401 || status == 403) {
         fehler = "Geräteschlüssel fehlt oder ist ungültig (HTTP " + String(status) + ")";
         return false;

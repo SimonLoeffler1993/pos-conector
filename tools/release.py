@@ -3,11 +3,16 @@ Erzeugt aus dem PlatformIO-Build die Release-Dateien eines Envs (leser oder tipp
   <env>_vollstaendig.bin   komplettes Image ab 0x0 (Neuinstallation per esptool)
   <env>_firmware.bin       nur die Firmware (OTA-Upload über die Web-Oberfläche des Lesers)
   leser_littlefs.bin       nur beim Leser: Web-Oberfläche
-  <env>_manifest.json      Version, Dateien und Offsets
+  <env>_manifest.json      Version, Dateien, Offsets und Block "ota" (Größe + MD5 fürs Selbst-Update)
 
 Aufruf (nach "pio run -e <env>", beim Leser auch "pio run -e leser -t buildfs"):
   python tools/release.py <ausgabeordner> <env> [version]
 Die Offsets kommen aus partitions.csv.
+
+Für GitHub Pages (Selbst-Update des Lesers, src/leser/update.cpp), nachdem beide Envs erzeugt sind:
+  python tools/release.py pages <ausgabeordner> <zielordner>
+schreibt <zielordner>/manifest.json mit {version, ota: {firmware, littlefs, tipper}} und kopiert die drei
+Dateien dazu. Leser und Tipper müssen dieselbe Version haben.
 """
 import csv
 import hashlib
@@ -34,9 +39,38 @@ def partitionen() -> dict[str, tuple[int, int]]:
     return ergebnis
 
 
+def ota_angaben(ordner: Path, name: str) -> dict:
+    inhalt = (ordner / name).read_bytes()
+    return {"datei": name, "groesse": len(inhalt), "md5": hashlib.md5(inhalt).hexdigest()}
+
+
+def pages(quelle: Path, ziel: Path):
+    leser = json.loads((quelle / "leser_manifest.json").read_text())
+    tipper = json.loads((quelle / "tipper_manifest.json").read_text())
+    if leser["version"] != tipper["version"]:
+        sys.exit(f"Leser ({leser['version']}) und Tipper ({tipper['version']}) haben verschiedene Versionen")
+    ziel.mkdir(parents=True, exist_ok=True)
+    for name in ("leser_firmware.bin", "leser_littlefs.bin", "tipper_firmware.bin"):
+        shutil.copyfile(quelle / name, ziel / name)
+    manifest = {
+        "version": leser["version"],
+        "ota": {
+            "firmware": leser["ota"]["firmware"],
+            "littlefs": leser["ota"]["littlefs"],
+            "tipper": tipper["ota"]["firmware"],
+        },
+    }
+    (ziel / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
+    print(f"GitHub Pages: {ziel}/manifest.json ({manifest['version']})")
+
+
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "pages":
+        pages(Path(sys.argv[2]), Path(sys.argv[3]))
+        return
     if len(sys.argv) < 3 or sys.argv[2] not in ("leser", "tipper"):
-        sys.exit("Aufruf: python tools/release.py <ausgabeordner> leser|tipper [version]")
+        sys.exit("Aufruf: python tools/release.py <ausgabeordner> leser|tipper [version]\n"
+                 "       python tools/release.py pages <ausgabeordner> <zielordner>")
     ziel = Path(sys.argv[1])
     env = sys.argv[2]
     version = sys.argv[3] if len(sys.argv) > 3 else os.environ.get("FIRMWARE_VERSION", "dev")
@@ -74,7 +108,10 @@ def main():
         "env": env,
         "chip": "ESP32-S3",
         "dateien": [{"datei": n, "offset": o, "md5": md5(n)} for n, (_, o) in sorted(dateien.items(), key=lambda d: d[1][1])],
+        "ota": {"firmware": ota_angaben(ziel, f"{env}_firmware.bin")},
     }
+    if env == "leser":
+        manifest["ota"]["littlefs"] = ota_angaben(ziel, "leser_littlefs.bin")
     (ziel / f"{env}_manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
     print(f"{env}: Release-Dateien in {ziel}")
 

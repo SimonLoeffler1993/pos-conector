@@ -59,6 +59,11 @@ void led_blink_yellow_twice_start() {
     led_blink_start(255, 200, 0, 2, 500, 250);
 }
 
+// Nicht im Center registriert: Etiketten werden nicht aufgelöst
+void led_blink_cyan_twice_start() {
+    led_blink_start(0, 220, 255, 2, 500, 250);
+}
+
 void led_blink_white_twice_start() {
     led_blink_start(255, 255, 255, 2, 500, 250);
 }

@@ -7,6 +7,8 @@ bool ApiAnfrage::begin(const char *pfad, uint16_t timeout_ms) {
     // Nur zur eigenen API, nicht in begin_url (das lädt auch Firmware von GitHub)
     String schluessel = einstellungen_laden().apiSchluessel;
     if (schluessel.length()) http.addHeader("X-Geraete-Schluessel", schluessel);
+    String token = pos_token();
+    if (token.length()) http.addHeader("X-Posconnector-Token", token);
     return true;
 }
 

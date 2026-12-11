@@ -21,8 +21,10 @@ static char       upload_rest[KENNUNG_MAX];  // Ende des vorigen Teils, falls di
 static size_t     upload_rest_laenge = 0;
 
 // Vorgemerktes Update, ausgeführt in loop()
-static volatile bool anstehend = false;
-static volatile bool laeuft    = false;
+static volatile bool anstehend  = false;
+static volatile bool laeuft     = false;
+// Selbst-Update lädt gerade die Datei herunter
+static volatile bool reserviert = false;
 static size_t        groesse   = 0;
 static char          md5[33]   = "";
 
@@ -50,7 +52,7 @@ void tipperupdate_upload(size_t index, const uint8_t *daten, size_t laenge, bool
         upload_fehler = false;
         upload_groesse = 0;
         upload_rest_laenge = 0;
-        if (!anstehend && !laeuft) {
+        if (!anstehend && !laeuft && !reserviert) {
             LittleFS.remove(DATEI);
             upload = LittleFS.open(DATEI, "w");
         }
@@ -83,13 +85,13 @@ void tipperupdate_upload(size_t index, const uint8_t *daten, size_t laenge, bool
 }
 
 bool tipperupdate_annehmen(String &grund) {
-    if (anstehend || laeuft)      grund = "Es läuft schon ein Tipper-Update";
+    if (anstehend || laeuft || reserviert) grund = "Es läuft schon ein Tipper-Update";
     else if (upload_fehler)       grund = "Datei zu groß oder nicht speicherbar";
     else if (!upload_kopf_ok)     grund = "Keine ESP32-Firmware";
     else if (!upload_kennung)     grund = "Keine Tipper-Firmware (tipper_firmware.bin wählen)";
     else                          grund = "";
     if (grund.length()) {
-        if (!anstehend && !laeuft) LittleFS.remove(DATEI);
+        if (!anstehend && !laeuft && !reserviert) LittleFS.remove(DATEI);
         return false;
     }
     groesse = upload_groesse;
@@ -98,6 +100,62 @@ bool tipperupdate_annehmen(String &grund) {
     status_setzen("laedt");
     anstehend = true;
     Serial.printf("[TIPPER-UPDATE] Datei angenommen: %u Bytes, MD5 %s\n", (unsigned)groesse, md5);
+    return true;
+}
+
+bool tipperupdate_reservieren() {
+    if (anstehend || laeuft || reserviert) return false;
+    reserviert = true;
+    if (upload) upload.close();
+    LittleFS.remove(DATEI);
+    return true;
+}
+
+void tipperupdate_freigeben() {
+    LittleFS.remove(DATEI);
+    reserviert = false;
+}
+
+const char *tipperupdate_datei() { return DATEI; }
+
+bool tipperupdate_vormerken(size_t neu_groesse, const String &neu_md5, String &grund) {
+    grund = "";
+    File datei = LittleFS.open(DATEI, "r");
+    if (!datei || datei.size() != neu_groesse) {
+        grund = "Tipper-Firmware: Datei fehlt";
+    } else if (neu_groesse > APP_SLOT) {
+        grund = "Tipper-Firmware zu groß";
+    } else {
+        // Kopf und Kennung wie beim Upload prüfen, damit nie eine fremde Firmware an den Tipper geht
+        static uint8_t puffer[2048 + KENNUNG_MAX];
+        String nadel = kennung();
+        size_t rest = 0;
+        bool kopf = false, gefunden = false, erster = true;
+        while (!gefunden) {
+            int n = datei.read(puffer + rest, 2048);
+            if (n <= 0) break;
+            if (erster) { kopf = puffer[0] == 0xE9; erster = false; }
+            size_t gesamt = rest + (size_t)n;
+            gefunden = memmem(puffer, gesamt, nadel.c_str(), nadel.length()) != nullptr;
+            // Ende des Puffers nach vorne holen, falls die Kennung über die Grenze zweier Blöcke geht
+            rest = min(gesamt, nadel.length() - 1);
+            memmove(puffer, puffer + gesamt - rest, rest);
+        }
+        if (erster || !kopf)  grund = "Tipper-Firmware: keine ESP32-Firmware";
+        else if (!gefunden)   grund = "Tipper-Firmware: Kennung fehlt";
+    }
+    if (datei) datei.close();
+    if (grund.length()) {
+        tipperupdate_freigeben();
+        return false;
+    }
+    groesse = neu_groesse;
+    strlcpy(md5, neu_md5.c_str(), sizeof(md5));
+    prozent = 0;
+    status_setzen("laedt");
+    anstehend  = true;
+    reserviert = false;
+    Serial.printf("[TIPPER-UPDATE] Download vorgemerkt: %u Bytes, MD5 %s\n", (unsigned)groesse, md5);
     return true;
 }
 
@@ -152,7 +210,7 @@ void tipperupdate_loop() {
 }
 
 bool tipperupdate_laeuft() {
-    return anstehend || laeuft;
+    return anstehend || laeuft || reserviert;
 }
 
 String tipperupdate_status() { return String(status); }
