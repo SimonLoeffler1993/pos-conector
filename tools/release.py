@@ -11,8 +11,11 @@ Die Offsets kommen aus partitions.csv.
 
 Für GitHub Pages (Selbst-Update des Lesers, src/leser/update.cpp), nachdem beide Envs erzeugt sind:
   python tools/release.py pages <ausgabeordner> <zielordner>
-schreibt <zielordner>/manifest.json mit {version, ota: {firmware, littlefs, tipper}} und kopiert die drei
-Dateien dazu. Leser und Tipper müssen dieselbe Version haben.
+schreibt <zielordner>/manifest.json und kopiert die Dateien dazu. Leser und Tipper müssen dieselbe Version haben.
+Das Manifest dient zwei Zwecken:
+  ota                       Selbst-Update des Lesers: {firmware, littlefs, tipper} mit Größe + MD5
+  leser / tipper            Webflasher (webflasher/index.html): "neuinstallation" und "update" als
+                            Listen {datei, offset}, beim Leser zusätzlich "wcfg" {offset, groesse}
 """
 import csv
 import hashlib
@@ -44,14 +47,26 @@ def ota_angaben(ordner: Path, name: str) -> dict:
     return {"datei": name, "groesse": len(inhalt), "md5": hashlib.md5(inhalt).hexdigest()}
 
 
+def webflasher_teile(manifest: dict) -> tuple[list[dict], list[dict]]:
+    """(Neuinstallation, Update) aus den Dateien eines <env>_manifest.json. Das Update lässt Bootloader und
+    Partitionstabelle weg, damit das NVS (Einstellungen, Registrierung) erhalten bleibt; boot_app0 sorgt dafür,
+    dass nach einem früheren OTA-Update wieder app0 startet."""
+    neu = [{"datei": d["datei"], "offset": d["offset"]} for d in manifest["dateien"]]
+    update = [d for d in neu if not d["datei"].endswith(("_bootloader.bin", "_partitions.bin"))]
+    return neu, update
+
+
 def pages(quelle: Path, ziel: Path):
     leser = json.loads((quelle / "leser_manifest.json").read_text())
     tipper = json.loads((quelle / "tipper_manifest.json").read_text())
     if leser["version"] != tipper["version"]:
         sys.exit(f"Leser ({leser['version']}) und Tipper ({tipper['version']}) haben verschiedene Versionen")
     ziel.mkdir(parents=True, exist_ok=True)
-    for name in ("leser_firmware.bin", "leser_littlefs.bin", "tipper_firmware.bin"):
+    leser_neu, leser_update = webflasher_teile(leser)
+    tipper_neu, tipper_update = webflasher_teile(tipper)
+    for name in {d["datei"] for d in leser_neu + tipper_neu}:
         shutil.copyfile(quelle / name, ziel / name)
+    wcfg = partitionen()["wcfg"]
     manifest = {
         "version": leser["version"],
         "ota": {
@@ -59,6 +74,12 @@ def pages(quelle: Path, ziel: Path):
             "littlefs": leser["ota"]["littlefs"],
             "tipper": tipper["ota"]["firmware"],
         },
+        "leser": {
+            "neuinstallation": leser_neu,
+            "update": leser_update,
+            "wcfg": {"offset": wcfg[0], "groesse": wcfg[1]},
+        },
+        "tipper": {"neuinstallation": tipper_neu, "update": tipper_update},
     }
     (ziel / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
     print(f"GitHub Pages: {ziel}/manifest.json ({manifest['version']})")

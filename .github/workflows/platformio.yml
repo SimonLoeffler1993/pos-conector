@@ -70,7 +70,9 @@ jobs:
 
             **Commit:** `${{ github.sha }}`
 
-            **Neuinstallation** (je ESP über den COM-Port, löscht alles):
+            Am einfachsten über den **Webflasher**: https://simonloeffler1993.github.io/pos-conector/
+
+            **Neuinstallation** von Hand (je ESP über den COM-Port, löscht alles):
             ```bash
             esptool.py --chip esp32s3 erase_flash
             esptool.py --chip esp32s3 write_flash 0x0 leser_vollstaendig.bin    # ESP am Handscanner
@@ -86,19 +88,16 @@ jobs:
             esptool.py --chip esp32s3 write_flash 0xe000 tipper_boot_app0.bin 0x10000 tipper_firmware.bin
             ```
 
-      # Selbst-Update: der Leser lädt manifest.json und die Dateien von GitHub Pages (src/leser/update.cpp)
+      # GitHub Pages: Webflasher (webflasher/index.html) und firmware/ mit manifest.json, das der Webflasher
+      # und das Selbst-Update des Lesers (src/leser/update.cpp) lesen
       - name: Seite für GitHub Pages zusammenstellen
         run: |
+          mkdir -p site
+          cp -r webflasher/. site/
           python tools/release.py pages bin site/firmware
-          cat > site/index.html <<'HTML'
-          <!DOCTYPE html>
-          <html lang="de"><meta charset="utf-8"><title>POS-Connector Firmware</title>
-          <h1>POS-Connector Firmware</h1>
-          <p>Neueste Version: siehe <a href="firmware/manifest.json">manifest.json</a>.
-          Aktualisiert wird über das Center (Verwalten → Hardware-Scanner), Dateien zur Neuinstallation in den
-          <a href="https://github.com/${{ github.repository }}/releases/latest">Releases</a>.</p>
-          </html>
-          HTML
+
+      # Bricht mit einer klaren Meldung ab, solange Pages nicht auf "GitHub Actions" eingestellt ist
+      - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -111,6 +110,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Firmware veröffentlichen
+      - name: Webflasher und Firmware veröffentlichen
         id: deployment
         uses: actions/deploy-pages@v4

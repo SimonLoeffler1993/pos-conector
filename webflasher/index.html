@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>POS-Connector Webflasher</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --karte: #ffffff;
+      --text: #0f172a;
+      --leise: #64748b;
+      --rand: #e2e8f0;
+      --feld: #ffffff;
+      --primaer: #2563eb;
+      --primaer-text: #ffffff;
+      --ok: #166534;
+      --ok-bg: #dcfce7;
+      --warn: #92400e;
+      --warn-bg: #fef3c7;
+      --fehler: #b91c1c;
+      --fehler-bg: #fee2e2;
+      --log-bg: #0f172a;
+      --log-text: #e2e8f0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --karte: #111827;
+        --text: #e5e7eb;
+        --leise: #94a3b8;
+        --rand: #1f2937;
+        --feld: #0f172a;
+        --primaer: #3b82f6;
+        --ok: #86efac;
+        --ok-bg: #052e16;
+        --warn: #fcd34d;
+        --warn-bg: #3b2a06;
+        --fehler: #fca5a5;
+        --fehler-bg: #3f0d0d;
+        --log-bg: #020617;
+      }
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px 16px;
+    }
+    .karte {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--karte);
+      border: 1px solid var(--rand);
+      border-radius: 14px;
+      padding: 28px;
+    }
+    header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+    h1 { font-size: 1.5rem; }
+    h2 { font-size: 1rem; margin-bottom: 10px; }
+    .unterzeile { color: var(--leise); font-size: 0.9rem; margin-bottom: 24px; }
+    .version { font-size: 0.8rem; color: var(--leise); border: 1px solid var(--rand); border-radius: 99px; padding: 2px 10px; }
+    section { border-top: 1px solid var(--rand); padding-top: 20px; margin-top: 20px; }
+    .schritt { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--primaer); color: var(--primaer-text); font-size: 0.75rem; margin-right: 8px; }
+    button {
+      font: inherit; font-weight: 600; cursor: pointer;
+      border: 1px solid var(--rand); border-radius: 8px;
+      padding: 10px 16px; background: var(--feld); color: var(--text);
+    }
+    button.primaer { background: var(--primaer); border-color: var(--primaer); color: var(--primaer-text); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .zeile { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .reiter { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+    .reiter button { text-align: left; padding: 12px 14px; }
+    .reiter button small { display: block; font-weight: 400; color: var(--leise); font-size: 0.8rem; }
+    .reiter button[aria-selected="true"] { border-color: var(--primaer); box-shadow: inset 0 0 0 1px var(--primaer); }
+    .felder { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .feld { display: flex; flex-direction: column; gap: 4px; }
+    .feld.breit { grid-column: 1 / -1; }
+    label { font-size: 0.85rem; font-weight: 600; }
+    input, select {
+      font: inherit; padding: 9px 11px; border-radius: 8px;
+      border: 1px solid var(--rand); background: var(--feld); color: var(--text);
+    }
+    .hinweis { font-size: 0.85rem; color: var(--leise); }
+    .box { border-radius: 8px; padding: 10px 12px; font-size: 0.875rem; margin: 12px 0; }
+    .box.warn { background: var(--warn-bg); color: var(--warn); }
+    .box.ok { background: var(--ok-bg); color: var(--ok); }
+    .box.fehler { background: var(--fehler-bg); color: var(--fehler); }
+    .quelle { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .quelle label { font-weight: 400; display: flex; gap: 8px; align-items: center; }
+    .eigen { display: none; margin-bottom: 14px; }
+    .eigen.sichtbar { display: grid; }
+    .fortschritt { height: 10px; border-radius: 99px; background: var(--rand); overflow: hidden; margin: 16px 0 8px; }
+    .fortschritt div { height: 100%; width: 0; background: var(--primaer); transition: width 0.2s; }
+    #log {
+      background: var(--log-bg); color: var(--log-text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem;
+      border-radius: 8px; padding: 10px 12px; height: 220px; overflow-y: auto; white-space: pre-wrap; word-break: break-word;
+    }
+    #log .fehler { color: #fca5a5; }
+    #log .ok { color: #86efac; }
+    [hidden] { display: none !important; }
+    @media (max-width: 560px) {
+      .karte { padding: 18px; }
+      .felder, .reiter { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="karte">
+    <header>
+      <h1>POS-Connector Webflasher</h1>
+      <span class="version" id="version">Version wird geladen…</span>
+    </header>
+    <p class="unterzeile">Firmware für die beiden ESP32-S3 des POS-Connectors direkt aus dem Browser aufspielen (Chrome oder Edge).
+      Danach aktualisiert sich der Connector über das Skiservice Center selbst.</p>
+
+    <div class="box fehler" id="keinSerial" hidden>
+      Dieser Browser unterstützt kein Web Serial. Bitte Chrome oder Edge am Computer verwenden.
+    </div>
+
+    <section>
+      <h2><span class="schritt">1</span>Gerät auswählen</h2>
+      <div class="reiter" role="tablist">
+        <button role="tab" id="geraetLeser" aria-selected="true">Leser<small>ESP am Handscanner: WLAN, Web-Oberfläche</small></button>
+        <button role="tab" id="geraetTipper" aria-selected="false">Tipper<small>ESP an der Fremdkasse: tippt wie eine Tastatur</small></button>
+      </div>
+      <p class="hinweis" id="geraetHinweis"></p>
+    </section>
+
+    <section>
+      <h2><span class="schritt">2</span>Verbinden</h2>
+      <p class="hinweis">Den ESP32-S3 über seinen <strong>COM-Port</strong> (UART) mit dem Computer verbinden, nicht über den nativen USB-Port
+        (dort hängt beim Leser der Handscanner, beim Tipper die Kasse). Wird er nicht erkannt: BOOT-Taster gedrückt halten und dabei verbinden.</p>
+      <div class="zeile" style="margin-top: 12px;">
+        <button class="primaer" id="verbinden">Verbinden</button>
+        <button id="trennen" disabled>Trennen</button>
+        <span class="hinweis" id="chip"></span>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="schritt">3</span>Art auswählen</h2>
+      <div class="reiter" role="tablist">
+        <button role="tab" id="reiterNeu" aria-selected="true">Neuinstallation<small>Löscht alles</small></button>
+        <button role="tab" id="reiterUpdate" aria-selected="false">Update<small>Einstellungen und Registrierung bleiben erhalten</small></button>
+      </div>
+
+      <div class="quelle">
+        <label><input type="radio" name="quelle" value="aktuell" checked> <span id="quelleAktuell">Aktuelle Version</span></label>
+        <label><input type="radio" name="quelle" value="eigen"> Eigene Datei(en)</label>
+      </div>
+
+      <div id="bereichNeu">
+        <div class="felder eigen" id="eigenNeu">
+          <div class="feld breit">
+            <label for="dateiVoll" id="dateiVollText">Vollständiges Image (leser_vollstaendig.bin, ab 0x0)</label>
+            <input type="file" id="dateiVoll" accept=".bin">
+          </div>
+        </div>
+        <div class="box warn" id="warnNeu">Der Flash wird komplett gelöscht. Beim Leser gehen Einstellungen und Registrierung verloren:
+          im Center (Verwalten → Hardware-Scanner) die alte Registrierung entfernen und den Connector neu registrieren.</div>
+        <div id="einrichtung">
+          <div class="box ok" id="ausLink" hidden></div>
+          <p class="hinweis" style="margin-bottom: 12px;">Optional: Ist alles ausgefüllt, verbindet sich der Leser nach dem Flashen sofort.
+            Sonst öffnet er das WLAN <strong>PosConnector-Config</strong> zur Einrichtung.</p>
+          <div class="felder">
+            <div class="feld">
+              <label for="ssid">WLAN-Name</label>
+              <input id="ssid" autocomplete="off">
+            </div>
+            <div class="feld">
+              <label for="passwort">WLAN-Passwort</label>
+              <input id="passwort" type="password" autocomplete="new-password">
+            </div>
+            <div class="feld breit">
+              <label for="server">Server-Adresse</label>
+              <input id="server" type="url" placeholder="https://api.example.de oder http://192.168.1.10:8000">
+            </div>
+            <div class="feld">
+              <label for="name">Name des Connectors</label>
+              <input id="name" placeholder="z.B. Kasse 1">
+            </div>
+            <div class="feld">
+              <label for="schluessel">Geräteschlüssel (optional)</label>
+              <!-- Absichtlich nicht aus dem Link vorbelegbar: der Schlüssel wird im Center nur einmal angezeigt -->
+              <input id="schluessel" type="password" autocomplete="off" placeholder="Center: Verwalten → Geräte">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="bereichUpdate" hidden>
+        <div class="felder eigen" id="eigenUpdate">
+          <div class="feld">
+            <label for="dateiFirmware" id="dateiFirmwareText">leser_firmware.bin</label>
+            <input type="file" id="dateiFirmware" accept=".bin">
+          </div>
+          <div class="feld" id="feldFs">
+            <label for="dateiFs">leser_littlefs.bin (optional)</label>
+            <input type="file" id="dateiFs" accept=".bin">
+          </div>
+        </div>
+        <div class="box ok" id="updateText"></div>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="schritt">4</span>Flashen</h2>
+      <div class="zeile">
+        <button class="primaer" id="flashen" disabled>Flashen</button>
+        <button id="logLeeren">Log leeren</button>
+      </div>
+      <div class="box fehler" id="fehler" hidden></div>
+      <div class="box ok" id="chipId" hidden></div>
+      <div class="fortschritt"><div id="balken"></div></div>
+      <p class="hinweis" id="fortschrittText">Noch nicht gestartet</p>
+      <div id="log" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { ESPLoader, Transport } from "https://cdn.jsdelivr.net/npm/esptool-js@0.5.7/bundle.js";
+
+    // Offsets für eigene Dateien, müssen zu partitions.csv passen (bei "Aktuelle Version" aus manifest.json)
+    const STANDARD = {
+      boot_app0: 0xe000,
+      firmware: 0x10000,
+      littlefs: 0xC91000,
+      wcfg: { offset: 0xC90000, groesse: 0x1000 },
+    };
+    const BAUDRATE = 921600;
+    const GERAETE = {
+      leser: {
+        name: "Leser",
+        hinweis: "Der Leser hängt am Handscanner, verbindet sich per WLAN mit der API und steuert den Tipper.",
+        update: "WLAN, Server-Adresse, Name, Geräteschlüssel und die Registrierung im Center bleiben erhalten. Firmware und Web-Oberfläche werden ersetzt.",
+      },
+      tipper: {
+        name: "Tipper",
+        hinweis: "Der Tipper hat keine Einstellungen. Er kann auch ohne Umstecken über den Leser aktualisiert werden (Center oder Web-Oberfläche des Lesers).",
+        update: "Nur die Firmware wird ersetzt.",
+      },
+    };
+
+    const $ = (id) => document.getElementById(id);
+    let manifest = null;
+    let transport = null;
+    let esploader = null;
+    let geraet = "leser";
+    let art = "neu";
+
+    function log(text, klasse = "") {
+      const zeile = document.createElement("div");
+      if (klasse) zeile.className = klasse;
+      zeile.textContent = `[${new Date().toLocaleTimeString("de-DE")}] ${text}`;
+      $("log").appendChild(zeile);
+      $("log").scrollTop = $("log").scrollHeight;
+    }
+
+    function fehler(text) {
+      $("fehler").hidden = !text;
+      $("fehler").textContent = text || "";
+      if (text) log(text, "fehler");
+    }
+
+    function fortschritt(anteil, text) {
+      $("balken").style.width = `${Math.round(anteil * 100)}%`;
+      $("fortschrittText").textContent = text;
+    }
+
+    // Block für die Partition "wcfg" des Lesers: "WCFG" + JSON + \0, Rest 0xFF (gelöschter Flash).
+    // Die Firmware übernimmt ihn beim ersten Start ins NVS und löscht die Partition (src/leser/einstellungen.cpp).
+    function wcfgBlock(einrichtung, groesse) {
+      const daten = {};
+      for (const [schluessel, wert] of Object.entries(einrichtung)) {
+        if (wert !== "" && wert !== null && wert !== undefined) daten[schluessel] = wert;
+      }
+      if (!daten.ssid) return null;
+      const inhalt = new TextEncoder().encode("WCFG" + JSON.stringify(daten));
+      if (inhalt.length + 1 > groesse) throw new Error("Einrichtungsdaten sind zu lang.");
+      const block = new Uint8Array(groesse).fill(0xff);
+      block.set(inhalt, 0);
+      block[inhalt.length] = 0;
+      return block;
+    }
+    window.posflasher = { wcfgBlock };
+
+    // Einrichtung aus dem Link vorbelegen, z.B. vom Skiservice Center: #server=https://api.example.de&name=Kasse%201
+    // (ersatzweise als ?...). Der Teil hinter # wird nicht an den Webserver gesendet.
+    // WLAN-Passwort und Geräteschlüssel werden bewusst nicht gelesen.
+    function einrichtungAusUrl() {
+      const parameter = new URLSearchParams(location.hash.replace(/^#/, ""));
+      new URLSearchParams(location.search).forEach((wert, schluessel) => {
+        if (!parameter.has(schluessel)) parameter.set(schluessel, wert);
+      });
+      const wert = (schluessel) => (parameter.get(schluessel) ?? "").trim();
+      const uebernommen = [];
+
+      const server = wert("server");
+      if (/^https?:\/\/[^/\s]+/i.test(server)) {
+        $("server").value = server;
+        uebernommen.push("Server-Adresse");
+      }
+      if (wert("name")) {
+        $("name").value = wert("name");
+        uebernommen.push("Name");
+      }
+      if (wert("ssid")) {
+        $("ssid").value = wert("ssid");
+        uebernommen.push("WLAN-Name");
+      }
+      if (!uebernommen.length) return;
+
+      geraetWaehlen("leser");
+      artWaehlen("neu");
+      const wlanFehlt = !$("ssid").value;
+      $("ausLink").textContent = `Aus dem Link übernommen: ${uebernommen.join(", ")}.`
+        + (wlanFehlt ? " Bitte noch das WLAN eintragen." : " Bitte noch das WLAN-Passwort eintragen.");
+      $("ausLink").hidden = false;
+    }
+
+    async function ladeManifest() {
+      try {
+        const antwort = await fetch("firmware/manifest.json", { cache: "no-store" });
+        if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
+        manifest = await antwort.json();
+        if (!manifest.leser || !manifest.tipper) throw new Error("Manifest ohne Webflasher-Angaben");
+        $("version").textContent = `Firmware ${manifest.version}`;
+        $("quelleAktuell").textContent = `Aktuelle Version (${manifest.version})`;
+      } catch {
+        manifest = null;
+        $("version").textContent = "Keine Firmware online";
+        $("quelleAktuell").textContent = "Aktuelle Version (nicht verfügbar)";
+        document.querySelector('input[name="quelle"][value="aktuell"]').disabled = true;
+        document.querySelector('input[name="quelle"][value="eigen"]').checked = true;
+      }
+      quelleAnzeigen();
+    }
+
+    function quelle() {
+      return document.querySelector('input[name="quelle"]:checked').value;
+    }
+
+    function quelleAnzeigen() {
+      const eigen = quelle() === "eigen";
+      $("eigenNeu").classList.toggle("sichtbar", eigen);
+      $("eigenUpdate").classList.toggle("sichtbar", eigen);
+    }
+
+    function geraetWaehlen(neu) {
+      geraet = neu;
+      const leser = neu === "leser";
+      $("geraetLeser").setAttribute("aria-selected", String(leser));
+      $("geraetTipper").setAttribute("aria-selected", String(!leser));
+      $("geraetHinweis").textContent = GERAETE[neu].hinweis;
+      $("updateText").textContent = GERAETE[neu].update;
+      $("einrichtung").hidden = !leser;
+      $("warnNeu").textContent = leser
+        ? "Der Flash wird komplett gelöscht, Einstellungen und Registrierung gehen verloren: im Center (Verwalten → Hardware-Scanner) die alte Registrierung entfernen und den Connector neu registrieren."
+        : "Der Flash wird komplett gelöscht.";
+      $("dateiVollText").textContent = `Vollständiges Image (${neu}_vollstaendig.bin, ab 0x0)`;
+      $("dateiFirmwareText").textContent = `${neu}_firmware.bin`;
+      $("feldFs").hidden = !leser;
+      fehler("");
+    }
+
+    function artWaehlen(neu) {
+      art = neu;
+      $("reiterNeu").setAttribute("aria-selected", String(neu === "neu"));
+      $("reiterUpdate").setAttribute("aria-selected", String(neu === "update"));
+      $("bereichNeu").hidden = neu !== "neu";
+      $("bereichUpdate").hidden = neu !== "update";
+      fehler("");
+    }
+
+    async function dateiLesen(input) {
+      const datei = input.files[0];
+      return datei ? new Uint8Array(await datei.arrayBuffer()) : null;
+    }
+
+    async function online(datei) {
+      const antwort = await fetch(`firmware/${datei}`, { cache: "no-store" });
+      if (!antwort.ok) throw new Error(`${datei} konnte nicht geladen werden (HTTP ${antwort.status}).`);
+      return new Uint8Array(await antwort.arrayBuffer());
+    }
+
+    // Liste der zu schreibenden Teile {name, offset, daten}
+    async function teileZusammenstellen() {
+      const teile = [];
+      if (art === "neu") {
+        if (quelle() === "aktuell") {
+          for (const e of manifest[geraet].neuinstallation) teile.push({ name: e.datei, offset: e.offset, daten: await online(e.datei) });
+        } else {
+          const voll = await dateiLesen($("dateiVoll"));
+          if (!voll) throw new Error(`Bitte ${geraet}_vollstaendig.bin auswählen.`);
+          teile.push({ name: `${geraet}_vollstaendig.bin`, offset: 0, daten: voll });
+        }
+        if (geraet === "leser") {
+          const server = $("server").value.trim();
+          if (server && !/^https?:\/\/[^/\s]+/i.test(server)) throw new Error("Die Server-Adresse muss mit http:// oder https:// beginnen.");
+          const wcfg = manifest?.leser?.wcfg ?? STANDARD.wcfg;
+          const block = wcfgBlock({
+            ssid: $("ssid").value.trim(),
+            password: $("passwort").value,
+            server_url: server,
+            name: $("name").value.trim(),
+            api_schluessel: $("schluessel").value.trim(),
+          }, wcfg.groesse);
+          if (block) {
+            teile.push({ name: "Einrichtung (wcfg)", offset: wcfg.offset, daten: block });
+          } else if (server || $("name").value.trim()) {
+            throw new Error("Für die Einrichtung bitte auch den WLAN-Namen angeben.");
+          }
+        }
+      } else {
+        if (quelle() === "aktuell") {
+          for (const e of manifest[geraet].update) teile.push({ name: e.datei, offset: e.offset, daten: await online(e.datei) });
+        } else {
+          const firmware = await dateiLesen($("dateiFirmware"));
+          if (!firmware) throw new Error(`Bitte ${geraet}_firmware.bin auswählen.`);
+          // otadata zurücksetzen, damit nach einem früheren OTA-Update wieder app0 startet
+          const bootApp0 = new Uint8Array(0x2000).fill(0xff);
+          teile.push({ name: "otadata zurücksetzen", offset: STANDARD.boot_app0, daten: bootApp0 });
+          teile.push({ name: `${geraet}_firmware.bin`, offset: STANDARD.firmware, daten: firmware });
+          const fs = geraet === "leser" ? await dateiLesen($("dateiFs")) : null;
+          if (fs) teile.push({ name: "leser_littlefs.bin", offset: STANDARD.littlefs, daten: fs });
+        }
+      }
+      return teile;
+    }
+
+    async function verbinden() {
+      fehler("");
+      $("chipId").hidden = true;
+      try {
+        const port = await navigator.serial.requestPort();
+        transport = new Transport(port, true);
+        esploader = new ESPLoader({
+          transport,
+          baudrate: BAUDRATE,
+          terminal: {
+            clean() {},
+            writeLine(text) { log(text); },
+            write(text) { if (text.trim()) log(text.trim()); },
+          },
+        });
+        log("Verbinde…");
+        const chip = await esploader.main();
+        $("chip").textContent = `Verbunden: ${chip}`;
+        log(`Verbunden mit ${chip}`, "ok");
+        if (!/ESP32-S3/i.test(chip)) fehler(`Erkannt wurde ${chip}, der POS-Connector verwendet ESP32-S3.`);
+        // Chip-ID wie im Center: MAC in Großbuchstaben mit Doppelpunkten (WiFi.macAddress() des Lesers)
+        try {
+          const mac = await esploader.chip.readMac(esploader);
+          if (mac) {
+            $("chipId").textContent = `Chip-ID: ${mac.toUpperCase()}`
+              + (geraet === "leser" ? " – beim Registrieren im Center vergleichen." : "");
+            $("chipId").hidden = false;
+            log(`Chip-ID ${mac.toUpperCase()}`);
+          }
+        } catch { /* nur zur Anzeige */ }
+        $("verbinden").disabled = true;
+        $("trennen").disabled = false;
+        $("flashen").disabled = false;
+      } catch (e) {
+        await trennen();
+        fehler(`Verbindung fehlgeschlagen: ${e.message ?? e}. Tipp: BOOT-Taster gedrückt halten und erneut verbinden.`);
+      }
+    }
+
+    async function trennen() {
+      try { await transport?.disconnect(); } catch { /* bereits getrennt */ }
+      transport = null;
+      esploader = null;
+      $("chip").textContent = "";
+      $("verbinden").disabled = false;
+      $("trennen").disabled = true;
+      $("flashen").disabled = true;
+    }
+
+    async function flashen() {
+      fehler("");
+      $("flashen").disabled = true;
+      $("trennen").disabled = true;
+      try {
+        fortschritt(0, "Dateien werden vorbereitet…");
+        const teile = await teileZusammenstellen();
+        for (const t of teile) log(`${t.name}: ${t.daten.length} Bytes an 0x${t.offset.toString(16)}`);
+        const gesamt = teile.reduce((s, t) => s + t.daten.length, 0);
+        const vorher = teile.map((_, i) => teile.slice(0, i).reduce((s, t) => s + t.daten.length, 0));
+
+        fortschritt(0, art === "neu" ? "Flash wird gelöscht…" : "Wird geschrieben…");
+        await esploader.writeFlash({
+          fileArray: teile.map((t) => ({ data: esploader.ui8ToBstr(t.daten), address: t.offset })),
+          flashSize: "keep",
+          flashMode: "keep",
+          flashFreq: "keep",
+          eraseAll: art === "neu",
+          compress: true,
+          reportProgress: (index, geschrieben, groesse) => {
+            const anteil = (vorher[index] + (geschrieben / groesse) * teile[index].daten.length) / gesamt;
+            fortschritt(anteil, `${teile[index].name}: ${Math.round((geschrieben / groesse) * 100)} %`);
+          },
+        });
+
+        fortschritt(1, `Fertig, ${GERAETE[geraet].name} startet neu`);
+        log("Flashen abgeschlossen, starte neu…", "ok");
+        await esploader.after();
+        if (geraet === "tipper") {
+          log("Den Tipper wieder mit dem nativen USB-Port an die Kasse und per UART an den Leser anschließen.", "ok");
+        } else if (art === "neu") {
+          log($("ssid").value.trim()
+            ? "Der Leser verbindet sich jetzt mit dem WLAN. Die IP steht im Router oder auf der seriellen Ausgabe."
+            : "Der Leser öffnet jetzt das WLAN „PosConnector-Config“ (Passwort 12345678), Einrichtung unter http://192.168.4.1", "ok");
+          log("Danach im Center unter Verwalten → Hardware-Scanner auf „Registrieren“ klicken, erst dann löst er Etiketten auf.", "ok");
+        } else {
+          log("Update fertig, Einstellungen und Registrierung sind erhalten.", "ok");
+        }
+      } catch (e) {
+        fortschritt(0, "Abgebrochen");
+        fehler(`Flashen fehlgeschlagen: ${e.message ?? e}`);
+      } finally {
+        await trennen();
+      }
+    }
+
+    if (!("serial" in navigator)) {
+      $("keinSerial").hidden = false;
+      $("verbinden").disabled = true;
+    }
+    $("verbinden").addEventListener("click", verbinden);
+    $("trennen").addEventListener("click", trennen);
+    $("flashen").addEventListener("click", flashen);
+    $("logLeeren").addEventListener("click", () => { $("log").innerHTML = ""; });
+    $("geraetLeser").addEventListener("click", () => geraetWaehlen("leser"));
+    $("geraetTipper").addEventListener("click", () => geraetWaehlen("tipper"));
+    $("reiterNeu").addEventListener("click", () => artWaehlen("neu"));
+    $("reiterUpdate").addEventListener("click", () => artWaehlen("update"));
+    document.querySelectorAll('input[name="quelle"]').forEach((r) => r.addEventListener("change", quelleAnzeigen));
+    geraetWaehlen("leser");
+    einrichtungAusUrl();
+    ladeManifest();
+  </script>
+</body>
+</html>
