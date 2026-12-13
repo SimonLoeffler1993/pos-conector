@@ -11,7 +11,8 @@ struct AppConfig {
     // Geräteschlüssel "POS-Connector" aus dem Center (Verwalten → Geräte), geht als X-Geraete-Schluessel mit
     String apiSchluessel;
 
-    // Was die Skiservice-App nach dem Eingeben vermerkt: keine | verlauf | abgeholt | bezahlt_abgeholt
+    // Was die Skiservice-App nach dem Eingeben vermerkt: keine | verlauf | abgeholt | bezahlt_abgeholt.
+    // Auch im Center einstellbar, abgeglichen über /melden (siehe rueckmeldung_stand)
     String rueckmeldung = "verlauf";
     // Tastaturlayout der Fremdkasse: de | us
     String layout = "de";
@@ -37,6 +38,11 @@ void einstellungen_loeschen();
 // X-Posconnector-Token an die eigene API. Eigener NVS-Schlüssel, damit Speichern der Einstellungen es nicht berührt
 String pos_token();
 void pos_token_setzen(const String &token);
+
+// Vermerk nach dem Eingeben für die Meldung ans Center. geaendert = hier geändert, vom Center noch nicht übernommen
+void rueckmeldung_stand(String &wert, bool &geaendert);
+// Gültigen Wert aus der Antwort übernehmen. Wurde er seit dem Senden hier noch einmal geändert, gilt das weiter
+void rueckmeldung_vom_center(const String &gesendet, const String &gueltig);
 
 bool wlan_konfiguriert();
 bool server_konfiguriert();

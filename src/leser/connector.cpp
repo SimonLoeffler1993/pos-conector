@@ -207,7 +207,8 @@ static bool etikett(const String &code) {
     Serial.printf("[CONNECTOR] %s %d: %u Codes eingegeben, %u Positionen ohne Artikelnummer übersprungen\n",
                   art.c_str(), id, (unsigned)getippt, (unsigned)uebersprungen);
 
-    if (cfg.rueckmeldung != "keine") uebergeben(art, id, cfg.rueckmeldung, antwort["fehlend"].as<JsonArrayConst>(), doc);
+    // Immer melden, auch bei "keine": maßgeblich ist der Wert im Center, er kann gerade geändert worden sein
+    uebergeben(art, id, cfg.rueckmeldung, antwort["fehlend"].as<JsonArrayConst>(), doc);
     letzter_setzen(doc);
     return true;
 }

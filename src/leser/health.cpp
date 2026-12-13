@@ -33,6 +33,11 @@ static void pruefen() {
     meldung["update_faehig"]   = true;
     meldung["update_status"]   = update_status();
     meldung["update_fehler"]   = update_fehler();
+    String rueckmeldung;
+    bool   rueckmeldung_neu;
+    rueckmeldung_stand(rueckmeldung, rueckmeldung_neu);
+    meldung["rueckmeldung"]           = rueckmeldung;
+    meldung["rueckmeldung_geaendert"] = rueckmeldung_neu;
     String body;
     serializeJson(meldung, body);
 
@@ -57,6 +62,9 @@ static void pruefen() {
                 Serial.println("[REGISTRIERUNG] Token im Center nicht (mehr) bekannt, verworfen");
                 pos_token_setzen("");
             }
+            // Nur bei registrierten: was nach dem Eingeben vermerkt wird, im Center oder hier eingestellt
+            const char *gueltig = antwort["rueckmeldung"] | "";
+            if (gueltig[0]) rueckmeldung_vom_center(rueckmeldung, gueltig);
             const char *neu = antwort["registrierung"] | "";
             if (strncmp(neu, "pk_", 3) == 0) {
                 pos_token_setzen(neu);

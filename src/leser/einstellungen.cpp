@@ -31,9 +31,13 @@ static String druckbar(String wert) {
     return ergebnis;
 }
 
+static String rueckmeldung_bereinigen(const String &wert) {
+    return auswahl(wert, {"keine", "verlauf", "abgeholt", "bezahlt_abgeholt"}, "verlauf");
+}
+
 static AppConfig bereinigen(AppConfig cfg) {
     cfg.serverUrl    = server_bereinigen(cfg.serverUrl);
-    cfg.rueckmeldung = auswahl(cfg.rueckmeldung, {"keine", "verlauf", "abgeholt", "bezahlt_abgeholt"}, "verlauf");
+    cfg.rueckmeldung = rueckmeldung_bereinigen(cfg.rueckmeldung);
     cfg.layout       = auswahl(cfg.layout, {"de", "us"}, "de");
     cfg.ende         = auswahl(cfg.ende, {"enter", "tab", "keins"}, "enter");
     cfg.zeichenMs    = constrain(cfg.zeichenMs, 2, 200);
@@ -107,6 +111,8 @@ void einstellungen_speichern(const AppConfig &roh) {
     prefs.putString("server_url", cfg.serverUrl);
     prefs.putString("name", cfg.name);
     prefs.putString("api_schluessel", cfg.apiSchluessel);
+    // Merker fürs Center unter derselben Sperre wie der Wert, sonst könnte eine Meldung dazwischen ihn überholen
+    if (cfg.rueckmeldung != rueckmeldung_bereinigen(text(prefs, "rueckmeldung", ""))) prefs.putBool("rueckm_neu", true);
     prefs.putString("rueckmeldung", cfg.rueckmeldung);
     prefs.putString("layout", cfg.layout);
     prefs.putInt("zeichen_ms", cfg.zeichenMs);
@@ -191,6 +197,32 @@ void pos_token_setzen(const String &token) {
     prefs.end();
     token_cache = token;
     token_gueltig = true;
+}
+
+void rueckmeldung_stand(String &wert, bool &geaendert) {
+    Sperre s;
+    Preferences prefs;
+    prefs.begin(NAMENSRAUM, true);
+    wert      = rueckmeldung_bereinigen(text(prefs, "rueckmeldung", ""));
+    geaendert = schalter(prefs, "rueckm_neu", false);
+    prefs.end();
+}
+
+void rueckmeldung_vom_center(const String &gesendet, const String &gueltig) {
+    Sperre s;
+    Preferences prefs;
+    prefs.begin(NAMENSRAUM, false);
+    String aktuell = rueckmeldung_bereinigen(text(prefs, "rueckmeldung", ""));
+    if (aktuell == gesendet) {
+        String neu = rueckmeldung_bereinigen(gueltig);
+        if (neu != aktuell) {
+            prefs.putString("rueckmeldung", neu);
+            cache_gueltig = false;
+            Serial.printf("[CONFIG] Vermerk nach dem Scannen aus dem Center: %s\n", neu.c_str());
+        }
+        if (prefs.isKey("rueckm_neu")) prefs.remove("rueckm_neu");
+    }
+    prefs.end();
 }
 
 bool wlan_konfiguriert() {

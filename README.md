@@ -57,7 +57,7 @@ Das Center öffnet den Webflasher mit vorbelegter Server-Adresse über den Link 
    - Keine einzige Position hat eine Artikelnummer.
    - Der Vorgang wurde gerade schon eingegeben (Sperre).
 4. Der Tipper gibt alle Codes ein. **Positionen ohne Artikelnummer werden übersprungen**: Die Web-Oberfläche zeigt sie als Hinweis, und der Leser schickt sie bei der Rückmeldung mit, sodass sie im Verlauf des Vorgangs stehen. Je nach Einstellung wird eine Menge von 3 als dreimal derselbe Code eingegeben oder als `3*4711`.
-5. Danach meldet der Leser `POST /api/v1/posconnector/uebergeben`. Was die App dann vermerkt, stellt man in der Web-Oberfläche des Lesers ein:
+5. Danach meldet der Leser `POST /api/v1/posconnector/uebergeben`. Was die App dann vermerkt, stellt man je Connector **im Center** (Verwalten → Hardware-Scanner → POS-Connectoren, „Nach dem Scannen“) **oder in der Web-Oberfläche des Lesers** ein. Beide zeigen denselben Wert, es gilt die letzte Änderung. Eine Änderung im Center wirkt sofort, der Leser zeigt sie nach spätestens 30 s:
 
 | Einstellung | Wirkung in der Skiservice-App |
 |---|---|
@@ -116,7 +116,7 @@ Die Oberfläche zeigt:
 - Status: Handscanner, Tipper, WLAN, API, Firmware
 - den letzten Vorgang mit Positionen und fehlenden Artikelnummern
 - die Einstellungen:
-  - Fremdkasse: Rückmeldung, Tastaturlayout der Kasse (DE/US), Pausen, Endtaste, Menge, Start-/Endcode
+  - Fremdkasse: Vermerk nach dem Scannen (auch im Center), Tastaturlayout der Kasse (DE/US), Pausen, Endtaste, Menge, Start-/Endcode
   - Skiservice-App: Server-Adresse, Name, Geräteschlüssel
   - WLAN
 

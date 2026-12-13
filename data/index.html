@@ -59,7 +59,7 @@
         <option value="abgeholt">Als abgeholt markieren</option>
         <option value="bezahlt_abgeholt">Als bezahlt und abgeholt markieren (ohne Quittung)</option>
       </select>
-      <p class="hinweis">„Bezahlt“ gilt, sobald alles eingegeben ist, auch wenn der Bon in der Kasse noch abgebrochen wird.</p>
+      <p class="hinweis">„Bezahlt“ gilt, sobald alles eingegeben ist, auch wenn der Bon in der Kasse noch abgebrochen wird. Auch im Center einstellbar (Verwalten → Hardware-Scanner), es gilt die letzte Änderung.</p>
 
       <div class="reihe">
         <div>
@@ -183,6 +183,12 @@
   const text = (s) => String(s ?? '').replace(/[&<>"]/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[z]));
   let formulareGefuellt = false;
 
+  // Der Vermerk kann auch im Center geändert werden: er folgt dem aktuellen Stand, bis man ihn hier selbst ändert.
+  // Unverändert wird er nicht mitgeschickt, sonst überschriebe eine offene Seite die Änderung aus dem Center.
+  let rueckmeldungGeaendert = false;
+  $('rueckmeldung').onchange = () => { rueckmeldungGeaendert = true; };
+  $('rueckmeldung').form.addEventListener('submit', () => { $('rueckmeldung').disabled = !rueckmeldungGeaendert; });
+
   function zeilen(liste) {
     return liste.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('');
   }
@@ -212,7 +218,7 @@
 
   function formulareFuellen(s) {
     const e = s.einstellungen;
-    for (const id of ['rueckmeldung', 'layout', 'ende', 'zeichen_ms', 'code_ms', 'menge_modus', 'menge_trenner', 'start_code', 'end_code']) $(id).value = e[id];
+    for (const id of ['layout', 'ende', 'zeichen_ms', 'code_ms', 'menge_modus', 'menge_trenner', 'start_code', 'end_code']) $(id).value = e[id];
     $('server_url').value = s.api.server_url;
     $('name').value = s.api.name;
     $('ssid').value = s.wlan.ssid;
@@ -264,6 +270,7 @@
       ]);
       tipperUpdateAnzeigen(s.tipper);
       $('letzter').innerHTML = letzterVorgang(s.letzter, s.uptime_ms);
+      if (!rueckmeldungGeaendert) $('rueckmeldung').value = s.einstellungen.rueckmeldung;
       if (!formulareGefuellt) {
         formulareFuellen(s);
         formulareGefuellt = true;
