@@ -162,7 +162,7 @@
           </div>
         </div>
         <div class="box warn" id="warnNeu">Der Flash wird komplett gelöscht. Beim Leser gehen Einstellungen und Registrierung verloren:
-          im Center (Verwalten → Hardware-Scanner) die alte Registrierung aufheben und den Connector neu registrieren.</div>
+          im Center (Verwalten → Hardware-Geräte) die alte Registrierung aufheben und den Connector neu registrieren.</div>
         <div id="einrichtung">
           <div class="box ok" id="ausLink" hidden></div>
           <p class="hinweis" style="margin-bottom: 12px;">Optional: Ist alles ausgefüllt, verbindet sich der Leser nach dem Flashen sofort.
@@ -360,7 +360,7 @@
       $("updateText").textContent = GERAETE[neu].update;
       $("einrichtung").hidden = !leser;
       $("warnNeu").textContent = leser
-        ? "Der Flash wird komplett gelöscht, Einstellungen und Registrierung gehen verloren: im Center (Verwalten → Hardware-Scanner) die alte Registrierung aufheben und den Connector neu registrieren."
+        ? "Der Flash wird komplett gelöscht, Einstellungen und Registrierung gehen verloren: im Center (Verwalten → Hardware-Geräte) die alte Registrierung aufheben und den Connector neu registrieren."
         : "Der Flash wird komplett gelöscht.";
       $("dateiVollText").textContent = `Vollständiges Image (${neu}_vollstaendig.bin, ab 0x0)`;
       $("dateiFirmwareText").textContent = `${neu}_firmware.bin`;
@@ -516,7 +516,7 @@
           log($("ssid").value.trim()
             ? "Der Leser verbindet sich jetzt mit dem WLAN. Die IP steht im Router oder auf der seriellen Ausgabe."
             : "Der Leser öffnet jetzt das WLAN „PosConnector-Config“ (Passwort 12345678), Einrichtung unter http://192.168.4.1", "ok");
-          log("Danach im Center unter Verwalten → Hardware-Scanner auf „Registrieren“ klicken, erst dann löst er Etiketten auf.", "ok");
+          log("Danach im Center unter Verwalten → Hardware-Geräte auf „Registrieren“ klicken, erst dann löst er Etiketten auf.", "ok");
         } else {
           log("Update fertig, Einstellungen und Registrierung sind erhalten.", "ok");
         }

@@ -37,6 +37,7 @@ static void felder_uebernehmen(AsyncWebServerRequest *request, AppConfig &cfg) {
     if (request->hasParam("api_schluessel_loeschen", true)) cfg.apiSchluessel = "";
 
     if (request->hasParam("rueckmeldung", true)) cfg.rueckmeldung = param(request, "rueckmeldung");
+    if (request->hasParam("handscanner", true))  cfg.ohneHandscanner = param(request, "handscanner") == "ohne";
     if (request->hasParam("layout", true))       cfg.layout       = param(request, "layout");
     if (request->hasParam("zeichen_ms", true))   cfg.zeichenMs    = param(request, "zeichen_ms").toInt();
     if (request->hasParam("code_ms", true))      cfg.codeMs       = param(request, "code_ms").toInt();
@@ -61,6 +62,9 @@ static void registerRoutes() {
         JsonDocument doc;
         doc["firmware"]    = FIRMWARE_VERSION;
         doc["uptime_ms"]   = millis();
+        // Niedrigster freier Speicher seit dem Start: https-Verbindungen brauchen viel davon
+        doc["heap_frei"]   = ESP.getFreeHeap();
+        doc["heap_min"]    = ESP.getMinFreeHeap();
         doc["ap_modus"]    = WiFi.getMode() != WIFI_STA;
         doc["usb_scanner"] = scanner_connected;
         JsonObject wlan = doc["wlan"].to<JsonObject>();
@@ -89,6 +93,7 @@ static void registerRoutes() {
         tipper["update_fehler"]  = tipperupdate_fehler();
         JsonObject e = doc["einstellungen"].to<JsonObject>();
         e["rueckmeldung"]  = cfg.rueckmeldung;
+        e["handscanner"]   = cfg.ohneHandscanner ? "ohne" : "mit";
         e["layout"]        = cfg.layout;
         e["zeichen_ms"]    = cfg.zeichenMs;
         e["code_ms"]       = cfg.codeMs;
@@ -104,7 +109,8 @@ static void registerRoutes() {
 
     // /health – kurz für Monitoring: 200 wenn alles bereit, sonst 503
     server.on("/health", HTTP_GET, [](AsyncWebServerRequest *request) {
-        bool ok = WiFi.status() == WL_CONNECTED && scanner_connected && health_api_ok() && tipper_bereit();
+        bool ok = WiFi.status() == WL_CONNECTED && (scanner_connected || einstellungen_laden().ohneHandscanner) &&
+                  health_api_ok() && tipper_bereit();
         JsonDocument doc;
         doc["status"]      = ok ? "ok" : "fehler";
         doc["firmware"]    = FIRMWARE_VERSION;

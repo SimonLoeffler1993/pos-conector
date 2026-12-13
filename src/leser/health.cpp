@@ -38,6 +38,11 @@ static void pruefen() {
     rueckmeldung_stand(rueckmeldung, rueckmeldung_neu);
     meldung["rueckmeldung"]           = rueckmeldung;
     meldung["rueckmeldung_geaendert"] = rueckmeldung_neu;
+    bool ohne_scanner, ohne_scanner_neu;
+    ohne_scanner_stand(ohne_scanner, ohne_scanner_neu);
+    meldung["ohne_handscanner"]           = ohne_scanner;
+    meldung["ohne_handscanner_geaendert"] = ohne_scanner_neu;
+    meldung["senden_faehig"]              = true;
     String body;
     serializeJson(meldung, body);
 
@@ -65,6 +70,7 @@ static void pruefen() {
             // Nur bei registrierten: was nach dem Eingeben vermerkt wird, im Center oder hier eingestellt
             const char *gueltig = antwort["rueckmeldung"] | "";
             if (gueltig[0]) rueckmeldung_vom_center(rueckmeldung, gueltig);
+            if (antwort["ohne_handscanner"].is<bool>()) ohne_scanner_vom_center(ohne_scanner, antwort["ohne_handscanner"].as<bool>());
             const char *neu = antwort["registrierung"] | "";
             if (strncmp(neu, "pk_", 3) == 0) {
                 pos_token_setzen(neu);

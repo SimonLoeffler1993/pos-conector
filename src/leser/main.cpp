@@ -3,7 +3,8 @@
  *
  * Der Handscanner hängt am nativen USB-Port (OTG, USB-Host). Jeder Scan geht an den Connector:
  * Skiservice- und Verleih-Etiketten werden über die API zu Artikelnummern der Fremdkasse aufgelöst,
- * alle anderen Codes unverändert durchgereicht. Eingegeben werden sie vom Tipper (zweiter ESP32 am
+ * alle anderen Codes unverändert durchgereicht. Vorgänge kommen auch direkt aus dem Center (fernauftrag.h),
+ * dafür braucht es keinen Handscanner. Eingegeben werden sie vom Tipper (zweiter ESP32 am
  * USB der Fremdkasse), mit dem der Leser per UART verbunden ist.
  *
  * Verkabelung:
@@ -22,6 +23,7 @@
 #include "einstellungen.h"
 #include "tipperupdate.h"
 #include "update.h"
+#include "fernauftrag.h"
 
 // loop() ruft die API auf, bei https mit TLS-Handshake: die standardmäßigen 8 KB Stack sind dafür knapp
 SET_LOOP_TASK_STACK_SIZE(16 * 1024);
@@ -35,6 +37,7 @@ void setup() {
     scanner_init();
     wlan_init();
     health_init();
+    fernauftrag_init();
     Serial.printf("[LESER] POS-Connector Leser %s gestartet\n", FIRMWARE_VERSION);
 }
 
@@ -49,7 +52,9 @@ void loop() {
     bool ota         = wlan_ota_laeuft() || tipperupdate_laeuft() || update_laeuft();
     bool registriert = health_registrierung() == "ja";
     bool tipper_ok   = tipper_bereit();
-    bool alles_ok    = scanner_connected && wlan_ok && server_konfiguriert() && api_ok && registriert && tipper_ok && !ota;
+    // Im Betrieb ohne Handscanner ist der fehlende Scanner kein Fehler
+    bool handscanner_ok = scanner_connected || einstellungen_laden().ohneHandscanner;
+    bool alles_ok    = handscanner_ok && wlan_ok && server_konfiguriert() && api_ok && registriert && tipper_ok && !ota;
 
     // USB-Scanner ein- oder ausgesteckt: gleich beim Backend melden
     if (scanner_connected != scanner_vorher) {
@@ -68,7 +73,7 @@ void loop() {
         else if (!server_konfiguriert()) led_blink_orange_twice_start();
         else if (!api_ok)               led_blink_purple_twice_start();
         else if (!registriert)          led_blink_cyan_twice_start();
-        else if (!scanner_connected)    led_blink_red_twice_start();
+        else if (!handscanner_ok)       led_blink_red_twice_start();
         letzte_blinkfolge = millis();
     }
     if (alles_ok && led_blink_done() && !status_led_gesetzt) {
@@ -89,10 +94,25 @@ void loop() {
             Serial.println("[SCAN] Update läuft – Code nicht verarbeitet.");
             led_blink_red_twice_start_fast();
         } else {
-            bool ok = connector_verarbeiten(code);
+            String meldung;
+            bool ok = connector_verarbeiten(code, "", meldung);
             ok ? led_blink_green_twice_start() : led_blink_red_twice_start_fast();
             if (!ok) health_jetzt_pruefen();
         }
+    }
+
+    // Aus dem Center gesendeter Vorgang: wird genauso eingegeben, auch nur hier, also nie gleichzeitig mit einem Scan
+    Fernauftrag auftrag;
+    if (fernauftrag_holen(auftrag)) {
+        status_led_gesetzt = false;
+        bool   ok = false;
+        String meldung;
+        if (ota)                               meldung = "Update läuft, nichts eingegeben";
+        else if (fernauftrag_veraltet(auftrag)) meldung = "Der POS-Connector war zu lange beschäftigt, nichts eingegeben";
+        else                                   ok = connector_verarbeiten(auftrag.code, auftrag.id, meldung);
+        fernauftrag_fertig(auftrag, ok, meldung);
+        ok ? led_blink_green_twice_start() : led_blink_red_twice_start_fast();
+        if (!ok) health_jetzt_pruefen();
     }
 
     scanner_loop();

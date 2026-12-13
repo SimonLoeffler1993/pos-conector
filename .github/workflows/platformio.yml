@@ -79,7 +79,7 @@ jobs:
             esptool.py --chip esp32s3 write_flash 0x0 tipper_vollstaendig.bin   # ESP an der Fremdkasse
             ```
 
-            **Update über das Center** (Verwalten → Hardware-Scanner → POS-Connectoren): der Leser lädt
+            **Update über das Center** (Verwalten → Hardware-Geräte → POS-Connectoren): der Leser lädt
             diese Version von GitHub Pages und aktualisiert zuerst den Tipper, dann sich selbst.
 
             **Update Leser** von Hand: in seiner Web-Oberfläche `leser_firmware.bin` und `leser_littlefs.bin` hochladen.
