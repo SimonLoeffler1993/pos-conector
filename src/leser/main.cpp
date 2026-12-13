@@ -57,17 +57,18 @@ void loop() {
         health_jetzt_pruefen();
     }
 
-    // Alle 3 Sekunden den dringendsten Zustand anblinken
+    // Alle 3 Sekunden den dringendsten Zustand anblinken. Der fehlende Handscanner kommt zuletzt: einrichten und
+    // im Center registrieren geht auch ohne ihn, Rot würde diese Schritte sonst verdecken
     if (millis() - letzte_blinkfolge > 3000) {
         status_led_gesetzt = false;
         if (ota)                        led_blink_white_twice_start();
-        else if (!scanner_connected)    led_blink_red_twice_start();
         else if (!tipper_ok)            led_blink_yellow_twice_start();
         else if (einrichtung)           led_blink_blue_twice_slow_start();
         else if (!wlan_ok)              led_blink_green_twice_start();
         else if (!server_konfiguriert()) led_blink_orange_twice_start();
         else if (!api_ok)               led_blink_purple_twice_start();
         else if (!registriert)          led_blink_cyan_twice_start();
+        else if (!scanner_connected)    led_blink_red_twice_start();
         letzte_blinkfolge = millis();
     }
     if (alles_ok && led_blink_done() && !status_led_gesetzt) {

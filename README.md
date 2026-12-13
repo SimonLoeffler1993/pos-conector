@@ -35,7 +35,9 @@ Das Center öffnet den Webflasher mit vorbelegter Server-Adresse über den Link 
 
    Jeder Ski ist fest mit der beim Anlegen gewählten Leistung verknüpft (eine Leistung, viele Ski), ein Bindungscheck mit der damals gültigen Bindungs-Leistung. Umbenennen einer Leistung ändert die Zuordnung also nicht. Ski aus der Zeit vor dieser Verknüpfung wurden einmalig über ihren Namen zugeordnet; wo das nicht eindeutig ging, zeigt der Bearbeiten-Dialog des Ski „Keine Leistung zugeordnet“ und man wählt sie dort aus.
 2. **Geräteschlüssel anlegen.** Unter Verwalten → Geräte einen Schlüssel mit dem Bereich **POS-Connector** anlegen. Ein Hardware-Scanner-Schlüssel reicht nicht, weil der Connector Vorgänge bezahlt setzen kann.
-3. **Connector registrieren (Pflicht).** Der Connector tippt in die Fremdkasse und kann Vorgänge bezahlt setzen. Deshalb löst er Etiketten erst auf, wenn er im Center registriert ist, **immer, auch während der Übergangszeit ohne Schlüsselpflicht.** Den eingeschalteten Leser zeigt das Center unter Verwalten → Hardware-Scanner → POS-Connectoren als „wartet auf Registrierung“, spätestens nach 30 s.
+3. **Connector registrieren (Pflicht).** Der Connector tippt in die Fremdkasse und kann Vorgänge bezahlt setzen. Deshalb löst er Etiketten erst auf, wenn er im Center registriert ist, **immer, auch während der Übergangszeit ohne Schlüsselpflicht.** Den eingeschalteten Leser zeigt das Center unter Verwalten → Hardware-Scanner → POS-Connectoren als „nicht registriert“, spätestens nach 30 s.
+   - **Ein Handscanner ist dafür nicht nötig**, er kann später angeschlossen werden.
+   - Ist der Knopf „Registrieren“ grau, steht der Grund darunter. Meldet der Leser keine Chip-ID, läuft darauf noch ältere Firmware: zuerst `leser_firmware.bin` und `leser_littlefs.bin` über seine Web-Oberfläche hochladen oder mit dem Webflasher ein Update machen.
    - Die **Chip-ID** dort mit der in der Web-Oberfläche des Lesers vergleichen, dann „Registrieren“.
    - Mit seiner nächsten Meldung bekommt der Leser einmalig ein eigenes Token und speichert es. Das Token geht nur an dieselbe Absender-Adresse, höchstens 10 Minuten lang.
    - Danach zeigt das Center „registriert“, die LED hört auf, türkis zu blinken.
@@ -81,16 +83,18 @@ Das Center öffnet den Webflasher mit vorbelegter Server-Adresse über den Link 
 
 ## LED
 
+Treffen mehrere Zustände zu, zeigt der Leser den obersten aus der Tabelle.
+
 | Leser | Bedeutung |
 |---|---|
 | weiß blinkend | Firmware-Update, Firmware-Upload oder Tipper-Update läuft |
-| rot blinkend | kein Handscanner |
 | gelb blinkend | Tipper antwortet nicht oder ist von der Kasse nicht angenommen |
 | blau blinkend | Einrichtungsmodus (Access Point) |
 | grün blinkend | kein WLAN |
 | orange blinkend | keine Server-Adresse |
 | lila blinkend | API nicht erreichbar |
 | türkis blinkend | nicht im Center registriert (oder gesperrt): Etiketten werden nicht aufgelöst |
+| rot blinkend | kein Handscanner, sonst ist alles bereit |
 | dauerhaft grün | bereit |
 | nach einem Scan 2× grün / schnell rot | eingegeben / nicht eingegeben |
 

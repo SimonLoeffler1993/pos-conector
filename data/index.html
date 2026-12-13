@@ -253,7 +253,7 @@
     try {
       const s = await (await fetch('/status')).json();
       $('status').innerHTML = zeilen([
-        ['Handscanner', ja(s.usb_scanner, 'verbunden', 'nicht verbunden')],
+        ['Handscanner', ja(s.usb_scanner, 'verbunden', 'nicht verbunden (zum Registrieren nicht nötig)')],
         ['Tipper', s.tipper.antwortet ? ja(s.tipper.bereit, 'an der Kasse bereit', 'antwortet, aber nicht an der Kasse angenommen') : ja(false, '', 'antwortet nicht (UART-Kabel?)')],
         ['WLAN', s.wlan.verbunden ? `${ja(true, 'verbunden', '')} ${text(s.wlan.ssid)} (${s.wlan.rssi} dBm)` : ja(false, '', s.wlan.ssid ? 'nicht verbunden' : 'nicht eingerichtet')],
         ['IP', text(s.wlan.ip)],
