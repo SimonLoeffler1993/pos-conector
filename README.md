@@ -21,7 +21,7 @@ Am einfachsten im Browser (Chrome oder Edge am Computer): **https://simonloeffle
 1. Gerät wählen: **Leser** oder **Tipper**. Jeder ESP wird einzeln über seinen **COM-Port** (UART) verbunden, nicht über den nativen USB-Port. Wird er nicht erkannt, beim Verbinden den BOOT-Taster gedrückt halten.
 2. **Neuinstallation** löscht alles. Beim Leser kann man WLAN, Server-Adresse, Name und Geräteschlüssel gleich mitgeben. Ohne WLAN öffnet er danach das WLAN `PosConnector-Config` (Passwort `12345678`, Einrichtung unter `http://192.168.4.1`).
 3. **Update** ersetzt nur die Firmware, beim Leser auch die Web-Oberfläche. Einstellungen und Registrierung bleiben erhalten.
-4. Der Webflasher zeigt die **Chip-ID**. Mit ihr wird der Leser im Center registriert (siehe unten). Nach einer Neuinstallation ist auch die Registrierung weg: im Center entfernen und neu registrieren.
+4. Der Webflasher zeigt die **Chip-ID**. Mit ihr wird der Leser im Center registriert (siehe unten). Nach einer Neuinstallation ist auch die Registrierung weg: im Center aufheben und neu registrieren.
 
 Das Center öffnet den Webflasher mit vorbelegter Server-Adresse über den Link „Webflasher“ in der Karte POS-Connectoren. Später aktualisiert sich der Connector über das Center selbst, siehe „Firmware über das Center aktualisieren“.
 
@@ -41,7 +41,9 @@ Das Center öffnet den Webflasher mit vorbelegter Server-Adresse über den Link 
    - Die **Chip-ID** dort mit der in der Web-Oberfläche des Lesers vergleichen, dann „Registrieren“.
    - Mit seiner nächsten Meldung bekommt der Leser einmalig ein eigenes Token und speichert es. Das Token geht nur an dieselbe Absender-Adresse, höchstens 10 Minuten lang.
    - Danach zeigt das Center „registriert“, die LED hört auf, türkis zu blinken.
-   - Sperren und Entfernen geht dort ebenfalls. Nach dem Entfernen verwirft der Leser sein Token und muss neu registriert werden. „Alles zurücksetzen“ löscht das Token ebenfalls.
+   - Unter „Verwalten“ kann man ihn dort sperren oder die **Registrierung aufheben**, auch wenn er nicht verbunden ist. Danach verwirft der Leser sein Token und muss neu registriert werden.
+   - Nicht mehr erreichbare Connectoren lassen sich **löschen**, auch wenn sie nie registriert waren.
+   - „Alles zurücksetzen“ löscht das Token ebenfalls.
 4. **Optional einstellen.** Unter Verwalten → Einstellungen → Fremdkasse (POS-Connector):
    - **Ersatz-Artikelnummer:** gilt für Positionen ohne eigene Nummer. Ist sie leer, wird ein Vorgang mit nicht zugeordneten Positionen gar nicht eingegeben.
    - **Sperre bei erneutem Scan** (Standard 30 s): Ein zweiter Scan desselben Vorgangs innerhalb dieser Zeit wird nicht noch einmal eingegeben.
