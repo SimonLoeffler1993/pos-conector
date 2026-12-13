@@ -10,6 +10,7 @@ Handscanner ──USB──▶ ESP „Leser“ ──UART──▶ ESP „Tipper
 
 - **Leser:** Der Handscanner hängt am nativen USB-Port des Lesers (USB-Host). Scannt man ein Etikett der Skiservice-App, fragt der Leser die API nach allen Positionen des Auftrags bzw. Verleihs samt ihren Artikelnummern in der Fremdkasse.
 - **Tipper:** Er meldet sich an der Fremdkasse als USB-Tastatur und gibt jede Artikelnummer ein wie ein Handscanner, also Code und danach Enter.
+- **Direkt aus dem Center:** Aufträge und Verleihe lassen sich auch ohne Scannen an die Fremdkasse senden, siehe „Aus dem Center senden“. Ein Handscanner ist dann gar nicht nötig.
 - **Andere Codes**, etwa die EAN eines Verkaufsartikels, reicht der Leser unverändert durch. Das geht auch ohne WLAN, der Scanner bleibt also für alles nutzbar.
 
 Zwei Chips braucht es, weil der ESP32-S3 nur einen USB-OTG-Port hat: Der Leser braucht ihn als Host, der Tipper als Gerät.
@@ -83,6 +84,15 @@ Das Center öffnet den Webflasher mit vorbelegter Server-Adresse über den Link 
 - Den Leser versorgt man über seine COM-Buchse, z.B. mit einem USB-Netzteil.
 - Die COM-Buchsen (UART-Chip) dienen zum Flashen und für das serielle Log. Nie beide Buchsen eines ESP gleichzeitig an einen PC anschließen.
 
+## Aus dem Center senden
+
+Im Center steht bei Aufträgen und Verleihen (Detailseite und Liste) der Knopf „An Fremdkasse senden“. Nötig ist das Recht „Kasse bedienen“ und ein registrierter, verbundener Connector. Der Dialog zeigt vorher, welche Artikelnummern eingegeben werden. **Getippt wird dort, wo an der Fremdkasse gerade der Cursor steht**, also vorher das richtige Eingabefeld öffnen.
+
+- Der Leser fragt dauernd bei `POST /api/v1/posconnector/warten` nach (die API antwortet, sobald etwas da ist, sonst nach 20 s leer). Danach läuft alles wie beim Scan: auflösen, Sperre, eingeben, Vermerk. Das Ergebnis geht mit `POST /api/v1/posconnector/ergebnis` zurück und erscheint im Dialog.
+- **Nie doppelt, nie verspätet:** Ein Vorgang wird höchstens einmal ausgeliefert. Holt der Leser ihn nicht innerhalb von 10 s ab, verfällt er. Fehlt die Rückmeldung, zeigt das Center „Ergebnis unbekannt“, dann an der Kasse nachsehen.
+
+**Betrieb ohne Handscanner:** Je Connector einstellbar, im Center (Verwalten → Hardware-Geräte, Menü „Verwalten“) oder in der Web-Oberfläche des Lesers, es gilt die letzte Änderung. Der fehlende Scanner gilt dann nicht mehr als Fehler: Die LED leuchtet grün statt rot zu blinken, `/health` meldet ok. Ein angesteckter Scanner funktioniert trotzdem. Leser und Tipper braucht es weiterhin beide.
+
 ## LED
 
 Treffen mehrere Zustände zu, zeigt der Leser den obersten aus der Tabelle.
@@ -96,9 +106,9 @@ Treffen mehrere Zustände zu, zeigt der Leser den obersten aus der Tabelle.
 | orange blinkend | keine Server-Adresse |
 | lila blinkend | API nicht erreichbar |
 | türkis blinkend | nicht im Center registriert (oder gesperrt): Etiketten werden nicht aufgelöst |
-| rot blinkend | kein Handscanner, sonst ist alles bereit |
+| rot blinkend | kein Handscanner, sonst ist alles bereit (nicht im Betrieb ohne Handscanner) |
 | dauerhaft grün | bereit |
-| nach einem Scan 2× grün / schnell rot | eingegeben / nicht eingegeben |
+| nach einem Scan oder einem Vorgang aus dem Center 2× grün / schnell rot | eingegeben / nicht eingegeben |
 
 | Tipper | Bedeutung |
 |---|---|
@@ -113,10 +123,10 @@ Treffen mehrere Zustände zu, zeigt der Leser den obersten aus der Tabelle.
 Ohne WLAN-Daten öffnet der Leser den Access Point `PosConnector-Config` (Passwort `12345678`), die Oberfläche liegt dann unter `http://192.168.4.1`. Ist das WLAN beim Start nur nicht erreichbar, versucht er es weiter und öffnet zusätzlich den Access Point.
 
 Die Oberfläche zeigt:
-- Status: Handscanner, Tipper, WLAN, API, Firmware
+- Status: Handscanner, Tipper, WLAN, API, Firmware, freier Speicher
 - den letzten Vorgang mit Positionen und fehlenden Artikelnummern
 - die Einstellungen:
-  - Fremdkasse: Vermerk nach dem Scannen (auch im Center), Tastaturlayout der Kasse (DE/US), Pausen, Endtaste, Menge, Start-/Endcode
+  - Fremdkasse: Vermerk nach dem Scannen und Betrieb ohne Handscanner (beides auch im Center), Tastaturlayout der Kasse (DE/US), Pausen, Endtaste, Menge, Start-/Endcode
   - Skiservice-App: Server-Adresse, Name, Geräteschlüssel
   - WLAN
 
@@ -166,6 +176,7 @@ pio device monitor               # serielles Log, 115200 Baud
   - `tipperupdate.cpp`: Upload und Prüfung der Tipper-Firmware, Ablauf des Updates
   - `wlan.cpp`: Web-Server
   - `health.cpp`: Meldung an die API alle 30 s, Registrierungs-Token, Update-Anforderung
+  - `fernauftrag.cpp`: Vorgänge aus dem Center abholen und Ergebnis melden
   - `update.cpp`: Selbst-Update von GitHub Pages (erst Tipper, dann Leser)
 - `src/tipper/`:
   - `tastatur.cpp`: TinyUSB-Tastatur

@@ -87,6 +87,7 @@ AppConfig einstellungen_laden() {
     cfg.name          = text(prefs, "name", "");
     cfg.apiSchluessel = text(prefs, "api_schluessel", "");
     cfg.rueckmeldung  = text(prefs, "rueckmeldung", cfg.rueckmeldung);
+    cfg.ohneHandscanner = schalter(prefs, "ohne_scanner", false);
     cfg.layout        = text(prefs, "layout", cfg.layout);
     cfg.zeichenMs     = zahl(prefs, "zeichen_ms", cfg.zeichenMs);
     cfg.codeMs        = zahl(prefs, "code_ms", cfg.codeMs);
@@ -114,6 +115,8 @@ void einstellungen_speichern(const AppConfig &roh) {
     // Merker fürs Center unter derselben Sperre wie der Wert, sonst könnte eine Meldung dazwischen ihn überholen
     if (cfg.rueckmeldung != rueckmeldung_bereinigen(text(prefs, "rueckmeldung", ""))) prefs.putBool("rueckm_neu", true);
     prefs.putString("rueckmeldung", cfg.rueckmeldung);
+    if (cfg.ohneHandscanner != schalter(prefs, "ohne_scanner", false)) prefs.putBool("ohne_sc_neu", true);
+    prefs.putBool("ohne_scanner", cfg.ohneHandscanner);
     prefs.putString("layout", cfg.layout);
     prefs.putInt("zeichen_ms", cfg.zeichenMs);
     prefs.putInt("code_ms", cfg.codeMs);
@@ -221,6 +224,30 @@ void rueckmeldung_vom_center(const String &gesendet, const String &gueltig) {
             Serial.printf("[CONFIG] Vermerk nach dem Scannen aus dem Center: %s\n", neu.c_str());
         }
         if (prefs.isKey("rueckm_neu")) prefs.remove("rueckm_neu");
+    }
+    prefs.end();
+}
+
+void ohne_scanner_stand(bool &wert, bool &geaendert) {
+    Sperre s;
+    Preferences prefs;
+    prefs.begin(NAMENSRAUM, true);
+    wert      = schalter(prefs, "ohne_scanner", false);
+    geaendert = schalter(prefs, "ohne_sc_neu", false);
+    prefs.end();
+}
+
+void ohne_scanner_vom_center(bool gesendet, bool gueltig) {
+    Sperre s;
+    Preferences prefs;
+    prefs.begin(NAMENSRAUM, false);
+    if (schalter(prefs, "ohne_scanner", false) == gesendet) {
+        if (gueltig != gesendet) {
+            prefs.putBool("ohne_scanner", gueltig);
+            cache_gueltig = false;
+            Serial.printf("[CONFIG] Betrieb ohne Handscanner aus dem Center: %s\n", gueltig ? "an" : "aus");
+        }
+        if (prefs.isKey("ohne_sc_neu")) prefs.remove("ohne_sc_neu");
     }
     prefs.end();
 }

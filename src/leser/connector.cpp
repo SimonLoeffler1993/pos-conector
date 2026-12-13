@@ -57,7 +57,7 @@ static void merken(char art, int id) {
     zuletzt_pos = (zuletzt_pos + 1) % (sizeof(zuletzt) / sizeof(zuletzt[0]));
 }
 
-static bool durchreichen(const String &code) {
+static bool durchreichen(const String &code, String &meldung) {
     JsonDocument doc;
     doc["art"]  = "fremd";
     doc["code"] = code;
@@ -67,6 +67,7 @@ static bool durchreichen(const String &code) {
     doc["ok"] = ok;
     if (!ok) doc["fehler"] = fehler;
     letzter_setzen(doc);
+    meldung = ok ? "Durchgereicht" : fehler;
     Serial.printf("[CONNECTOR] Fremdcode %s: %s\n", ok ? "durchgereicht" : "NICHT durchgereicht", ok ? code.c_str() : fehler.c_str());
     return ok;
 }
@@ -104,12 +105,13 @@ static bool aufloesen(const String &code, JsonDocument &antwort, String &fehler)
     return true;
 }
 
-static void uebergeben(const String &art, int id, const String &rueckmeldung, JsonArrayConst uebersprungen, JsonDocument &doc) {
+static void uebergeben(const String &art, int id, const String &rueckmeldung, const char *auftrag_id, JsonArrayConst uebersprungen, JsonDocument &doc) {
     JsonDocument anfrage;
     anfrage["art"]           = art;
     anfrage["vorgang_id"]    = id;
     anfrage["rueckmeldung"]  = rueckmeldung;
     anfrage["uebersprungen"] = uebersprungen;
+    if (auftrag_id[0]) anfrage["auftrag_id"] = auftrag_id;
     String body;
     serializeJson(anfrage, body);
 
@@ -130,13 +132,15 @@ static void uebergeben(const String &art, int id, const String &rueckmeldung, Js
     }
 }
 
-static bool etikett(const String &code) {
+static bool etikett(const String &code, const char *auftrag_id, String &meldung) {
     AppConfig cfg = einstellungen_laden();
     JsonDocument doc;
     doc["code"] = code;
+    if (auftrag_id[0]) doc["vom_center"] = true;
     auto fehlschlag = [&](const String &grund) {
         doc["ok"] = false;
         doc["fehler"] = grund;
+        meldung = grund;
         letzter_setzen(doc);
         Serial.printf("[CONNECTOR] Nicht eingegeben: %s\n", grund.c_str());
         return false;
@@ -152,7 +156,10 @@ static bool etikett(const String &code) {
 
     String art = antwort["art"] | "fremd";
     // Sieht aus wie ein Etikett, ist aber keins (z.B. fremde URL): wie jeden anderen Code behandeln
-    if (art == "fremd") return durchreichen(code);
+    if (art == "fremd") {
+        if (auftrag_id[0]) return fehlschlag("Vorgang nicht erkannt");
+        return durchreichen(code, meldung);
+    }
 
     int id = antwort["vorgang_id"] | 0;
     doc["art"]   = art;
@@ -208,14 +215,17 @@ static bool etikett(const String &code) {
                   art.c_str(), id, (unsigned)getippt, (unsigned)uebersprungen);
 
     // Immer melden, auch bei "keine": maßgeblich ist der Wert im Center, er kann gerade geändert worden sein
-    uebergeben(art, id, cfg.rueckmeldung, antwort["fehlend"].as<JsonArrayConst>(), doc);
+    uebergeben(art, id, cfg.rueckmeldung, auftrag_id, antwort["fehlend"].as<JsonArrayConst>(), doc);
     letzter_setzen(doc);
+    meldung = String(getippt) + (getippt == 1 ? " Code eingegeben" : " Codes eingegeben");
+    if (doc["rueckmeldung_fehler"].is<const char *>())
+        meldung += ", aber in der Skiservice-App nicht vermerkt: " + doc["rueckmeldung_fehler"].as<String>();
     return true;
 }
 
-bool connector_verarbeiten(const char *roh) {
+bool connector_verarbeiten(const char *roh, const char *auftrag_id, String &meldung) {
     String code(roh);
     code.trim();
     if (!code.length()) return false;
-    return ist_etikett(code) ? etikett(code) : durchreichen(code);
+    return ist_etikett(code) || auftrag_id[0] ? etikett(code, auftrag_id, meldung) : durchreichen(code, meldung);
 }

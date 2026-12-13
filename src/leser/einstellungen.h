@@ -14,6 +14,9 @@ struct AppConfig {
     // Was die Skiservice-App nach dem Eingeben vermerkt: keine | verlauf | abgeholt | bezahlt_abgeholt.
     // Auch im Center einstellbar, abgeglichen über /melden (siehe rueckmeldung_stand)
     String rueckmeldung = "verlauf";
+    // Betrieb ohne Handscanner: Vorgänge kommen nur aus dem Center, der fehlende Scanner ist kein Fehler.
+    // Ebenso im Center einstellbar (siehe ohne_scanner_stand)
+    bool   ohneHandscanner = false;
     // Tastaturlayout der Fremdkasse: de | us
     String layout = "de";
     int    zeichenMs = 8;
@@ -43,6 +46,9 @@ void pos_token_setzen(const String &token);
 void rueckmeldung_stand(String &wert, bool &geaendert);
 // Gültigen Wert aus der Antwort übernehmen. Wurde er seit dem Senden hier noch einmal geändert, gilt das weiter
 void rueckmeldung_vom_center(const String &gesendet, const String &gueltig);
+// Dasselbe für den Betrieb ohne Handscanner
+void ohne_scanner_stand(bool &wert, bool &geaendert);
+void ohne_scanner_vom_center(bool gesendet, bool gueltig);
 
 bool wlan_konfiguriert();
 bool server_konfiguriert();

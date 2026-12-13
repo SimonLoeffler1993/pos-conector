@@ -46,7 +46,7 @@
 
   <section class="card">
     <h2>Letzter Vorgang</h2>
-    <div id="letzter">Noch kein Scan seit dem Start.</div>
+    <div id="letzter">Noch kein Vorgang seit dem Start.</div>
   </section>
 
   <section class="card">
@@ -60,6 +60,13 @@
         <option value="bezahlt_abgeholt">Als bezahlt und abgeholt markieren (ohne Quittung)</option>
       </select>
       <p class="hinweis">„Bezahlt“ gilt, sobald alles eingegeben ist, auch wenn der Bon in der Kasse noch abgebrochen wird. Auch im Center einstellbar (Verwalten → Hardware-Geräte), es gilt die letzte Änderung.</p>
+
+      <label for="handscanner">Handscanner</label>
+      <select id="handscanner" name="handscanner">
+        <option value="mit">Mit Handscanner</option>
+        <option value="ohne">Ohne Handscanner (nur aus dem Center senden)</option>
+      </select>
+      <p class="hinweis">Ohne Handscanner meldet die LED den fehlenden Scanner nicht mehr. Ein angesteckter Scanner funktioniert trotzdem. Auch im Center einstellbar.</p>
 
       <div class="reihe">
         <div>
@@ -183,22 +190,25 @@
   const text = (s) => String(s ?? '').replace(/[&<>"]/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[z]));
   let formulareGefuellt = false;
 
-  // Der Vermerk kann auch im Center geändert werden: er folgt dem aktuellen Stand, bis man ihn hier selbst ändert.
-  // Unverändert wird er nicht mitgeschickt, sonst überschriebe eine offene Seite die Änderung aus dem Center.
-  let rueckmeldungGeaendert = false;
-  $('rueckmeldung').onchange = () => { rueckmeldungGeaendert = true; };
-  $('rueckmeldung').form.addEventListener('submit', () => { $('rueckmeldung').disabled = !rueckmeldungGeaendert; });
+  // Diese Felder kann auch das Center ändern: sie folgen dem aktuellen Stand, bis man sie hier selbst ändert.
+  // Unverändert werden sie nicht mitgeschickt, sonst überschriebe eine offene Seite die Änderung aus dem Center.
+  const CENTER_FELDER = ['rueckmeldung', 'handscanner'];
+  const geaendert = new Set();
+  for (const id of CENTER_FELDER) {
+    $(id).onchange = () => geaendert.add(id);
+    $(id).form.addEventListener('submit', () => { $(id).disabled = !geaendert.has(id); });
+  }
 
   function zeilen(liste) {
     return liste.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('');
   }
 
   function letzterVorgang(l, jetztMs) {
-    if (!l || !l.code) return 'Noch kein Scan seit dem Start.';
+    if (!l || !l.code) return 'Noch kein Vorgang seit dem Start.';
     const vor = Math.max(0, Math.round((jetztMs - l.vor_ms) / 1000));
     const kopf = [
       ['Vor', `${vor} s`],
-      ['Code', text(l.code)],
+      l.vom_center ? ['Quelle', 'aus dem Center gesendet'] : ['Code', text(l.code)],
       ['Art', l.art === 'service' ? 'Skiservice' : l.art === 'verleih' ? 'Verleih' : 'Fremdcode (durchgereicht)'],
     ];
     if (l.name) kopf.push(['Vorgang', text(l.name) + (l.kunde ? ', ' + text(l.kunde) : '')]);
@@ -259,7 +269,7 @@
     try {
       const s = await (await fetch('/status')).json();
       $('status').innerHTML = zeilen([
-        ['Handscanner', ja(s.usb_scanner, 'verbunden', 'nicht verbunden (zum Registrieren nicht nötig)')],
+        ['Handscanner', !s.usb_scanner && s.einstellungen.handscanner === 'ohne' ? 'Betrieb ohne Handscanner' : ja(s.usb_scanner, 'verbunden', 'nicht verbunden (zum Registrieren nicht nötig)')],
         ['Tipper', s.tipper.antwortet ? ja(s.tipper.bereit, 'an der Kasse bereit', 'antwortet, aber nicht an der Kasse angenommen') : ja(false, '', 'antwortet nicht (UART-Kabel?)')],
         ['WLAN', s.wlan.verbunden ? `${ja(true, 'verbunden', '')} ${text(s.wlan.ssid)} (${s.wlan.rssi} dBm)` : ja(false, '', s.wlan.ssid ? 'nicht verbunden' : 'nicht eingerichtet')],
         ['IP', text(s.wlan.ip)],
@@ -267,10 +277,11 @@
         ['Registrierung', registrierungText(s.api)],
         ['Chip-ID', text(s.api.chip_id)],
         ['Firmware', `Leser ${text(s.firmware)}${s.tipper.firmware ? ', Tipper ' + text(s.tipper.firmware) : ''}${selbstUpdateText(s.selbst_update)}`],
+        ['Speicher', `${Math.round(s.heap_frei / 1024)} KB frei (Minimum ${Math.round(s.heap_min / 1024)} KB)`],
       ]);
       tipperUpdateAnzeigen(s.tipper);
       $('letzter').innerHTML = letzterVorgang(s.letzter, s.uptime_ms);
-      if (!rueckmeldungGeaendert) $('rueckmeldung').value = s.einstellungen.rueckmeldung;
+      for (const id of CENTER_FELDER) if (!geaendert.has(id)) $(id).value = s.einstellungen[id];
       if (!formulareGefuellt) {
         formulareFuellen(s);
         formulareGefuellt = true;
