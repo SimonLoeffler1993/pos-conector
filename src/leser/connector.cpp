@@ -86,7 +86,7 @@ static bool aufloesen(const String &code, JsonDocument &antwort, String &fehler)
     api.http.end();
 
     if (status == 403 && text.indexOf("posconnector_nicht_registriert") >= 0) {
-        fehler = "Nicht im Center registriert (Verwalten → Hardware-Scanner)";
+        fehler = "Nicht im Center registriert (Verwalten → Hardware-Geräte)";
         return false;
     }
     if (status == 401 || status == 403) {

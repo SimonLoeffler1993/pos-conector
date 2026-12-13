@@ -3,7 +3,7 @@
 
 // Selbst-Update: der Leser lädt seine Firmware, die Web-Oberfläche und die Tipper-Firmware von GitHub Pages.
 // Zuerst wird der Tipper aktualisiert (per UART wie beim Upload über die Web-Oberfläche), dann der Leser.
-// Angestoßen wird es im Center (Verwalten → Hardware-Scanner), die API gibt es über /melden weiter.
+// Angestoßen wird es im Center (Verwalten → Hardware-Geräte), die API gibt es über /melden weiter.
 
 // Startet die Prüfung in einem eigenen Task. Läuft schon eine, passiert nichts
 void update_anfordern();

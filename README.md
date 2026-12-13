@@ -35,7 +35,7 @@ Das Center öffnet den Webflasher mit vorbelegter Server-Adresse über den Link 
 
    Jeder Ski ist fest mit der beim Anlegen gewählten Leistung verknüpft (eine Leistung, viele Ski), ein Bindungscheck mit der damals gültigen Bindungs-Leistung. Umbenennen einer Leistung ändert die Zuordnung also nicht. Ski aus der Zeit vor dieser Verknüpfung wurden einmalig über ihren Namen zugeordnet; wo das nicht eindeutig ging, zeigt der Bearbeiten-Dialog des Ski „Keine Leistung zugeordnet“ und man wählt sie dort aus.
 2. **Geräteschlüssel anlegen.** Unter Verwalten → Geräte einen Schlüssel mit dem Bereich **POS-Connector** anlegen. Ein Hardware-Scanner-Schlüssel reicht nicht, weil der Connector Vorgänge bezahlt setzen kann.
-3. **Connector registrieren (Pflicht).** Der Connector tippt in die Fremdkasse und kann Vorgänge bezahlt setzen. Deshalb löst er Etiketten erst auf, wenn er im Center registriert ist, **immer, auch während der Übergangszeit ohne Schlüsselpflicht.** Den eingeschalteten Leser zeigt das Center unter Verwalten → Hardware-Scanner → POS-Connectoren als „nicht registriert“, spätestens nach 30 s.
+3. **Connector registrieren (Pflicht).** Der Connector tippt in die Fremdkasse und kann Vorgänge bezahlt setzen. Deshalb löst er Etiketten erst auf, wenn er im Center registriert ist, **immer, auch während der Übergangszeit ohne Schlüsselpflicht.** Den eingeschalteten Leser zeigt das Center unter Verwalten → Hardware-Geräte → POS-Connectoren als „nicht registriert“, spätestens nach 30 s.
    - **Ein Handscanner ist dafür nicht nötig**, er kann später angeschlossen werden.
    - Ist der Knopf „Registrieren“ grau, steht der Grund darunter. Meldet der Leser keine Chip-ID, läuft darauf noch ältere Firmware: zuerst `leser_firmware.bin` und `leser_littlefs.bin` über seine Web-Oberfläche hochladen oder mit dem Webflasher ein Update machen.
    - Die **Chip-ID** dort mit der in der Web-Oberfläche des Lesers vergleichen, dann „Registrieren“.
@@ -57,7 +57,7 @@ Das Center öffnet den Webflasher mit vorbelegter Server-Adresse über den Link 
    - Keine einzige Position hat eine Artikelnummer.
    - Der Vorgang wurde gerade schon eingegeben (Sperre).
 4. Der Tipper gibt alle Codes ein. **Positionen ohne Artikelnummer werden übersprungen**: Die Web-Oberfläche zeigt sie als Hinweis, und der Leser schickt sie bei der Rückmeldung mit, sodass sie im Verlauf des Vorgangs stehen. Je nach Einstellung wird eine Menge von 3 als dreimal derselbe Code eingegeben oder als `3*4711`.
-5. Danach meldet der Leser `POST /api/v1/posconnector/uebergeben`. Was die App dann vermerkt, stellt man je Connector **im Center** (Verwalten → Hardware-Scanner → POS-Connectoren, „Nach dem Scannen“) **oder in der Web-Oberfläche des Lesers** ein. Beide zeigen denselben Wert, es gilt die letzte Änderung. Eine Änderung im Center wirkt sofort, der Leser zeigt sie nach spätestens 30 s:
+5. Danach meldet der Leser `POST /api/v1/posconnector/uebergeben`. Was die App dann vermerkt, stellt man je Connector **im Center** (Verwalten → Hardware-Geräte → POS-Connectoren, „Nach dem Scannen“) **oder in der Web-Oberfläche des Lesers** ein. Beide zeigen denselben Wert, es gilt die letzte Änderung. Eine Änderung im Center wirkt sofort, der Leser zeigt sie nach spätestens 30 s:
 
 | Einstellung | Wirkung in der Skiservice-App |
 |---|---|
@@ -128,7 +128,7 @@ Unter „Testen, Update, Zurücksetzen“:
 
 ## Firmware über das Center aktualisieren
 
-Im Center unter Verwalten → Hardware-Scanner → POS-Connectoren beim Connector „Firmware aktualisieren“. Das geht auch ohne Registrierung, aber nur, wenn der Tipper an der Kasse bereit ist. Der Leser erfährt es mit seiner nächsten Meldung (spätestens nach 30 s) und lädt dann selbst von GitHub Pages (`https://simonloeffler1993.github.io/pos-conector/firmware/manifest.json`, fest eingebaut, die API kann keine andere Quelle vorgeben):
+Im Center unter Verwalten → Hardware-Geräte → POS-Connectoren beim Connector „Firmware aktualisieren“. Das geht auch ohne Registrierung, aber nur, wenn der Tipper an der Kasse bereit ist. Der Leser erfährt es mit seiner nächsten Meldung (spätestens nach 30 s) und lädt dann selbst von GitHub Pages (`https://simonloeffler1993.github.io/pos-conector/firmware/manifest.json`, fest eingebaut, die API kann keine andere Quelle vorgeben):
 
 1. Hat der Tipper eine andere Version, lädt der Leser `tipper_firmware.bin` (Größe und MD5 aus dem Manifest, dazu die Tipper-Kennung) und überträgt sie wie unten beschrieben. Schlägt das fehl, bleibt auch der Leser auf seiner Version.
 2. Danach installiert er `leser_littlefs.bin` und `leser_firmware.bin` und startet neu.

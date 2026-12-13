@@ -59,7 +59,7 @@
         <option value="abgeholt">Als abgeholt markieren</option>
         <option value="bezahlt_abgeholt">Als bezahlt und abgeholt markieren (ohne Quittung)</option>
       </select>
-      <p class="hinweis">„Bezahlt“ gilt, sobald alles eingegeben ist, auch wenn der Bon in der Kasse noch abgebrochen wird. Auch im Center einstellbar (Verwalten → Hardware-Scanner), es gilt die letzte Änderung.</p>
+      <p class="hinweis">„Bezahlt“ gilt, sobald alles eingegeben ist, auch wenn der Bon in der Kasse noch abgebrochen wird. Auch im Center einstellbar (Verwalten → Hardware-Geräte), es gilt die letzte Änderung.</p>
 
       <div class="reihe">
         <div>
@@ -238,7 +238,7 @@
     switch (api.registrierung) {
       case 'ja': return ja(true, 'im Center registriert', '');
       case 'gesperrt': return ja(false, '', 'im Center gesperrt');
-      case 'nein': return ja(false, '', 'wartet auf Registrierung im Center (Verwalten → Hardware-Scanner), Chip-ID vergleichen');
+      case 'nein': return ja(false, '', 'wartet auf Registrierung im Center (Verwalten → Hardware-Geräte), Chip-ID vergleichen');
       default: return 'unbekannt (API noch nicht erreicht)';
     }
   }
