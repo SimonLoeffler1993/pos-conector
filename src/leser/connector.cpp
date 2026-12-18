@@ -39,8 +39,30 @@ String connector_letzter_vorgang() {
     return kopie;
 }
 
+// Kurzcode vom Barcode-Etikett: SKS-<auftrag>[-<ski>] bzw. SKV-<verleih>[-<material>]
+// (wie skiserviceapi/app/services/etikettcode.py), Groß-/Kleinschreibung egal
+static bool ist_kurzcode(const String &code) {
+    String gross = code;
+    gross.toUpperCase();
+    if (!gross.startsWith("SKS-") && !gross.startsWith("SKV-")) return false;
+    bool ziffer = false;
+    int trenner = 0;
+    for (unsigned int i = 4; i < gross.length(); i++) {
+        char c = gross[i];
+        if (c >= '0' && c <= '9') {
+            ziffer = true;
+        } else if (c == '-' && ziffer && ++trenner <= 1) {
+            ziffer = false;
+        } else {
+            return false;
+        }
+    }
+    return ziffer;
+}
+
 static bool ist_etikett(const String &code) {
-    return code.indexOf("/skiservice/anzeigen/") >= 0 || code.indexOf("/saisonverleih/anzeigen/") >= 0;
+    return code.indexOf("/skiservice/anzeigen/") >= 0 || code.indexOf("/saisonverleih/anzeigen/") >= 0 ||
+           ist_kurzcode(code);
 }
 
 static bool gesperrt(char art, int id, uint32_t sperre_ms) {
